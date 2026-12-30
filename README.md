@@ -18,19 +18,21 @@ Analyze existing Nsight Systems exports in Julia without running `nsys`,
 loading NVIDIA's report extensions, or starting Python. Use a Tables.jl
 source for formatted reports or individual export tables. For an existing
 SQLite file, the optional SQLite.jl extension handles database access.
+The timeline uses RecipesBase.jl. Load Plots.jl to render it.
 
 ~~~julia
 using NsightSystems.Recipes
 using CSV
+using Plots
 
 trace = load_trace(CSV.File("cuda_gpu_trace.csv"))
 summary = cuda_gpu_sum(trace)
 busy = cuda_gpu_time_util_map(trace; bins=100)
-plot = gpu_timeline(trace)
+timeline = gputimeline(trace)
 ~~~
 
 The [report guide](docs/src/man/reports.md) covers CUDA kernels, memory
-transfers, API and queue times, GPU gaps, SVG timelines, NVTX, OS runtime,
+transfers, API and queue times, GPU gaps, timelines, NVTX, OS runtime,
 and MPI. Raw `.nsys-rep` and `.qdrep` captures require a separate export.
 
 ## Installation

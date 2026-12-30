@@ -13,8 +13,9 @@ needed to reconstruct those overlaps.
 | Individual exported database tables | Pass a named tuple or dictionary keyed by table name to a report function such as `cuda_gpu_trace(source)` |
 | An existing SQLite export | Load SQLite.jl and call `open_report(f, path)` on Julia 1.9 or later |
 
-All computations and SVG generation run in Julia. The core package uses
-Tables.jl, Unitful.jl, and Statistics. SQLite.jl is optional and uses its
+The analysis runs in Julia using Tables.jl, Unitful.jl and Statistics.
+The timeline is a RecipesBase.jl plot recipe. Load Plots.jl to display
+it or save it to a file. SQLite.jl is optional and uses its
 bundled SQLite library for file access. No code invokes the `nsys` or
 `sqlite3` commands, calls Python, or loads NVIDIA's database extensions.
 The package does not decode raw `.nsys-rep` or `.qdrep` captures.
@@ -55,6 +56,7 @@ The copy operations consume the remaining 80 μs.
 
 ```@example timeline
 using NsightSystems.Recipes
+using Plots
 
 gpu = load_trace([
     (Start="0 us",   Duration="55 us",  Device="GPU (0)", Ctx=1, Strm=1, Name="[CUDA memcpy HtoD]"),
@@ -62,7 +64,7 @@ gpu = load_trace([
     (Start="100 us", Duration="90 us",  Device="GPU (0)", Ctx=1, Strm=2, Name="init"),
     (Start="190 us", Duration="25 us",  Device="GPU (0)", Ctx=1, Strm=1, Name="[CUDA memcpy DtoH]"),
 ]; pid=22)
-gpu_timeline(gpu)
+gputimeline(gpu)
 ```
 
 ```@example timeline
@@ -77,17 +79,21 @@ were occupied. Use `cumulative=true` to count every concurrent kernel. That
 fraction can exceed 1. Gap detection counts both kernels and memory operations
 as activity and makes no adjustment for profiler overhead.
 
-To restrict a plot to a time interval and save it as a standalone SVG, use
-Unitful times for the endpoints.
+Each stream has a separate row. Concurrent operations in one stream are
+stacked, and short bars can show their operation names on backends that
+support hover. Use Unitful times for the endpoints of a display window.
+The recipe accepts Plots.jl attributes including `title` and `size`.
 
 ```julia
+using Plots
 using Unitful: μs
 
-plot = gpu_timeline(gpu; window=(50μs, 200μs))
-open("timeline.svg", "w") do io
-    show(io, MIME"image/svg+xml"(), plot)
-end
+timeline = gputimeline(gpu; window=(50μs, 200μs), size=(1000, 300))
+savefig(timeline, "timeline.pdf")
 ```
+
+The existing `gpu_timeline(gpu; width=1000)` entry point also uses the
+recipe and returns the plotting backend's plot object.
 
 ## Exported database tables
 
@@ -114,6 +120,11 @@ launches = cuda_kern_exec_trace(api, gpu)
 timings = cuda_kern_exec_sum(launches)
 ```
 
+Both launch functions accept native records, named-tuple rows, column
+tables and DataFrames with the same columns. For example,
+`cuda_kern_exec_trace(Tables.columntable(api), Tables.rowtable(gpu))`
+produces the same matches after loading Tables.jl.
+
 The kernel and API traces are joined by correlation ID and packed process
 key, which retains host information. Queue time runs from the API return
 to the kernel start. If they coincide, the duration is zero. If the kernel
@@ -125,7 +136,7 @@ statistics. Total time ends at the later of the API return and kernel end.
 | Input | Functions |
 | --- | --- |
 | GPU trace | `cuda_gpu_sum`, `cuda_gpu_kern_sum`, `cuda_gpu_kern_gb_sum`, `cuda_gpu_kern_hist`, `cuda_gpu_mem_time_sum`, `cuda_gpu_mem_size_sum` |
-| GPU trace with timestamps | `gpu_timeline`, `gpu_gaps`, `cuda_gpu_time_util_map` |
+| GPU trace with timestamps | `gputimeline`, `gpu_timeline`, `gpu_gaps`, `cuda_gpu_time_util_map` |
 | CUDA API trace | `cuda_api_sum` |
 | CUDA API and GPU traces | `cuda_api_gpu_sum`, `cuda_kern_exec_trace` |
 | Matched launches | `cuda_kern_exec_sum` |

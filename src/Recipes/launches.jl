@@ -1,42 +1,113 @@
 export cuda_kern_exec_trace, cuda_kern_exec_sum
 
-const Launch = @NamedTuple{
-    global_pid::Int64,
-    pid::Int64,
-    tid::Union{Missing,Int64},
-    device::String,
-    correlation_id::Int64,
-    api::String,
-    kernel::String,
-    grid::LaunchDims,
-    block::LaunchDims,
-    api_start::Nanosecond,
-    api_duration::Nanosecond,
-    queue_start::Union{Missing,Nanosecond},
-    queue_duration::Union{Missing,Nanosecond},
-    kernel_start::Nanosecond,
-    kernel_duration::Nanosecond,
-    total_duration::Nanosecond,
-}
+"""
+A CUDA runtime call matched to a kernel launch. Times are in nanoseconds.
+The queue interval is missing when the kernel started before the API returned.
+"""
+@kwdef struct Launch <: ReportRow
+    global_pid::Int64
+    pid::Int64
+    tid::Union{Missing,Int64}
+    device::String
+    correlation_id::Int64
+    api::String
+    kernel::String
+    grid::LaunchDims
+    block::LaunchDims
+    api_start::Nanosecond
+    api_duration::Nanosecond
+    queue_start::Union{Missing,Nanosecond}
+    queue_duration::Union{Missing,Nanosecond}
+    kernel_start::Nanosecond
+    kernel_duration::Nanosecond
+    total_duration::Nanosecond
+end
+
+struct LaunchCall
+    pid::Union{Missing,Int64}
+    tid::Union{Missing,Int64}
+    operation::String
+    start_time::Nanosecond
+    duration::Nanosecond
+end
+
+struct LaunchGroup
+    global_pid::Int64
+    tid::Union{Missing,Int64}
+    device::String
+    api::String
+    kernel::String
+end
+
+_launch_group_key(group::LaunchGroup) =
+    (group.global_pid, group.tid, group.device, group.api, group.kernel)
+Base.isequal(a::LaunchGroup, b::LaunchGroup) =
+    isequal(_launch_group_key(a), _launch_group_key(b))
+Base.hash(group::LaunchGroup, h::UInt) = hash(_launch_group_key(group), h)
+
+struct LaunchTimes
+    pid::Int64
+    total_duration::Nanosecond
+    api_duration::Nanosecond
+    queue_duration::Union{Missing,Nanosecond}
+    kernel_duration::Nanosecond
+end
+
+@kwdef struct LaunchStats{T}
+    count::Int
+    average::T
+    median::T
+    min::T
+    max::T
+    std_dev::T
+end
+
+"""
+Timing statistics for one process, thread, device, API function and kernel.
+Each interval has its own count and nanosecond statistics. If no launch was
+queued, the queue count is zero and its timing statistics are missing.
+"""
+@kwdef struct LaunchSummary <: ReportRow
+    global_pid::Int64
+    pid::Int64
+    tid::Union{Missing,Int64}
+    device::String
+    api::String
+    kernel::String
+    total_time::LaunchStats{Nanosecond}
+    api_time::LaunchStats{Nanosecond}
+    queue_time::LaunchStats{Union{Missing,Nanosecond}}
+    kernel_time::LaunchStats{Nanosecond}
+end
 
 """
     cuda_kern_exec_trace(api, gpu)
 
-Join kernel launches to CUDA runtime calls by packed process and correlation
-IDs. Unmatched operations are excluded. A kernel that starts before the API
-returns has no separate queue interval, so both queue fields are `missing`.
-Use `load_trace(table; pid=...)` for a single-process GPU report without IDs.
+Join CUDA runtime calls to kernel launches by packed process and correlation
+IDs. Accept Tables.jl sources with the columns of [`cuda_api_trace`](@ref) and
+[`cuda_gpu_trace`](@ref), respectively. Return matches ordered by API start time,
+then by kernel start time.
+
+A kernel that starts before the API returns has no separate queue interval, so
+both queue fields are `missing`. The total duration runs from the start of the
+API call to the later of the API return and kernel completion. Use
+`load_trace(table; pid=...)` for a single-process GPU report without IDs.
 """
 function cuda_kern_exec_trace(api, gpu)
-    calls = Dict{Tuple{Int64,Int64},Vector{APIEvent}}()
-    for call in _events(api)
+    calls = Dict{Tuple{Int64,Int64},Vector{LaunchCall}}()
+    for call in _report_rows(api)
         ismissing(call.correlation_id) && continue
         ismissing(call.global_pid) && throw(ArgumentError("API trace requires process IDs"))
-        push!(get!(Vector{APIEvent}, calls, (call.global_pid, call.correlation_id)), call)
+        key = (call.global_pid, call.correlation_id)
+        # Copy the fields needed after iteration. A table may reuse its row buffers.
+        launch_call = LaunchCall(
+            call.pid, call.tid, call.operation, call.start_time, call.duration
+        )
+        push!(get!(Vector{LaunchCall}, calls, key), launch_call)
     end
 
     launches = Launch[]
-    for event in _events(gpu)
+    for event in _report_rows(gpu)
         _category(event) == CUDA_KERNEL || continue
         ismissing(event.correlation_id) && continue
         ismissing(event.global_pid) &&
@@ -47,50 +118,37 @@ function cuda_kern_exec_trace(api, gpu)
             queued = event.start_time >= api_end
             push!(
                 launches,
-                Launch((
-                    event.global_pid,
-                    call.pid,
-                    call.tid,
-                    event.device,
-                    event.correlation_id,
-                    call.operation,
-                    event.operation,
-                    _grid(event),
-                    _block(event),
-                    call.start_time,
-                    call.duration,
-                    queued ? api_end : missing,
-                    queued ? event.start_time - api_end : missing,
-                    event.start_time,
-                    event.duration,
-                    max(api_end, end_time(event)) - call.start_time,
-                )),
+                Launch(;
+                    global_pid=event.global_pid,
+                    pid=call.pid,
+                    tid=call.tid,
+                    device=event.device,
+                    correlation_id=event.correlation_id,
+                    api=call.operation,
+                    kernel=event.operation,
+                    grid=_grid(event),
+                    block=_block(event),
+                    api_start=call.start_time,
+                    api_duration=call.duration,
+                    queue_start=queued ? api_end : missing,
+                    queue_duration=queued ? event.start_time - api_end : missing,
+                    kernel_start=event.start_time,
+                    kernel_duration=event.duration,
+                    total_duration=max(api_end, end_time(event)) - call.start_time,
+                ),
             )
         end
     end
-    return sort!(launches; by=r -> (r.api_start, r.kernel_start))
+    return sort!(launches; by=row -> (row.api_start, row.kernel_start))
 end
 
-const LaunchStats{T} = @NamedTuple{
-    count::Int, average::T, median::T, min::T, max::T, std_dev::T
-}
-const LaunchSummary = @NamedTuple{
-    global_pid::Int64,
-    pid::Int64,
-    tid::Union{Missing,Int64},
-    device::String,
-    api::String,
-    kernel::String,
-    total_time::LaunchStats{Nanosecond},
-    api_time::LaunchStats{Nanosecond},
-    queue_time::LaunchStats{Union{Missing,Nanosecond}},
-    kernel_time::LaunchStats{Nanosecond},
-}
-
-function _launch_stats(events, field)
-    times = [getproperty(e, field) for e in events if !ismissing(getproperty(e, field))]
+function _launch_stats(events, field, ::Type{T}=Nanosecond) where {T}
+    times = [
+        getproperty(event, field) for
+        event in events if !ismissing(getproperty(event, field))
+    ]
     if isempty(times)
-        return (
+        return LaunchStats{T}(;
             count=0,
             average=missing,
             median=missing,
@@ -99,7 +157,7 @@ function _launch_stats(events, field)
             std_dev=missing,
         )
     end
-    return (;
+    return LaunchStats{T}(;
         count=length(times),
         average=mean(times),
         median=median(times),
@@ -112,32 +170,50 @@ end
 """
     cuda_kern_exec_sum(launches)
 
-Summarize `cuda_kern_exec_trace` by process, thread, device, API and kernel.
-Each of `total_time`, `api_time`, `queue_time` and `kernel_time` has its own
-count and timing statistics. Missing queue intervals are excluded.
+Summarize a Tables.jl source with the columns of [`cuda_kern_exec_trace`](@ref)
+by process, thread, device, API and kernel. Return one row per group, ordered
+by descending average total duration. Each of `total_time`, `api_time`,
+`queue_time` and `kernel_time` has its own count and timing statistics.
+Missing queue intervals are excluded.
 """
 function cuda_kern_exec_sum(launches)
-    groups = Dict{Tuple{Int64,Union{Missing,Int64},String,String,String},Vector{Launch}}()
-    for row in launches
-        key = (row.global_pid, row.tid, row.device, row.api, row.kernel)
-        push!(get!(Vector{Launch}, groups, key), row)
+    groups = Dict{LaunchGroup,Vector{LaunchTimes}}()
+    for launch in _report_rows(launches)
+        key = LaunchGroup(
+            launch.global_pid, launch.tid, launch.device, launch.api, launch.kernel
+        )
+        times = LaunchTimes(
+            launch.pid,
+            launch.total_duration,
+            launch.api_duration,
+            launch.queue_duration,
+            launch.kernel_duration,
+        )
+        push!(get!(Vector{LaunchTimes}, groups, key), times)
     end
     result = LaunchSummary[
-        (;
-            global_pid,
+        LaunchSummary(;
+            global_pid=key.global_pid,
             pid=first(events).pid,
-            tid,
-            device,
-            api,
-            kernel,
+            tid=key.tid,
+            device=key.device,
+            api=key.api,
+            kernel=key.kernel,
             total_time=_launch_stats(events, :total_duration),
             api_time=_launch_stats(events, :api_duration),
-            queue_time=_launch_stats(events, :queue_duration),
+            queue_time=_launch_stats(events, :queue_duration, Union{Missing,Nanosecond}),
             kernel_time=_launch_stats(events, :kernel_duration),
-        ) for ((global_pid, tid, device, api, kernel), events) in groups
+        ) for (key, events) in groups
     ]
     return sort!(
         result;
-        by=r -> (-r.total_time.average, r.global_pid, r.tid, r.device, r.api, r.kernel),
+        by=row -> (
+            -row.total_time.average,
+            row.global_pid,
+            row.tid,
+            row.device,
+            row.api,
+            row.kernel,
+        ),
     )
 end

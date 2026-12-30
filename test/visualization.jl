@@ -1,68 +1,86 @@
-@testset "GPU timeline" begin
+using RecipesBase: apply_recipe
+using NsightSystems.Recipes: GPUTimeline
+
+# Exercise the recipe without loading a plotting backend.
+_timeline_series(trace; kwargs...) =
+    apply_recipe(Dict{Symbol,Any}(kwargs), GPUTimeline((trace,)))
+
+@testset "RecipesBase GPU timeline" begin
+    event(start, duration, stream, name) = (;
+        Start=start,
+        Duration=duration,
+        Name=name,
+        Device="GPU & <test>",
+        Ctx=1,
+        Strm=stream,
+        globalPid=5 << 24,
+    )
     trace = load_trace([
-        (
-            Start="10 ns",
-            Duration="20 ns",
-            Name="kernel <a>&",
-            Device="GPU & <test>",
-            Ctx=1,
-            Strm=2,
-            globalPid=5 << 24,
-        ),
-        (
-            Start="15 ns",
-            Duration="40 ns",
-            Name="[CUDA memcpy HtoD]",
-            Device="GPU & <test>",
-            Ctx=1,
-            Strm=2,
-            globalPid=5 << 24,
-        ),
-        (
-            Start="30 ns",
-            Duration="10 ns",
-            Name="other stream",
-            Device="GPU & <test>",
-            Ctx=1,
-            Strm=3,
-            globalPid=5 << 24,
-        ),
+        event(15, 40, 2, "[CUDA memcpy HtoD]"),
+        event(10, 20, 2, "kernel <a>&"),
+        event(30, 10, 3, "other stream"),
+        event(40, 0, 3, "instantaneous"),
     ])
-    mime = MIME"image/svg+xml"()
-    plot = gpu_timeline(trace; window=(12ns, 40ns), width=800)
-    @test showable(mime, plot)
-    svg = sprint(show, mime, plot)
-    @test occursin("width=\"800\"", svg)
-    @test occursin("Time from window start (ns)", svg)
-    @test occursin("kernel &lt;a&gt;&amp;", svg)
-    @test occursin("GPU &amp; &lt;test&gt;", svg)
-    @test occursin("PID 5", svg)
-    @test occursin("Stream 2", svg)
-    @test occursin("Stream 3", svg)
-    @test occursin("[CUDA memcpy HtoD]", svg)
-    @test !occursin("kernel <a>", svg)
-    @test !occursin("GPU & <test>", svg)
+    before = Tables.rowtable(trace)
+    series = _timeline_series(trace; window=(12ns, 40ns), size=(800, 360), title="Window")
+    @test isequal(Tables.rowtable(trace), before)
+    @test length(series) == 2
+    kernels, memory = series
+    attributes = kernels.plotattributes
+    @test attributes[:title] == "Window"
+    @test attributes[:size] == (800, 360)
+    @test attributes[:xlims] == (0, 28)
+    @test !haskey(attributes, :window)
+    @test attributes[:seriestype] == :shape
+    @test attributes[:label] == "Kernel"
+    @test memory.plotattributes[:label] == "Memory"
+    @test attributes[:seriescolor] != memory.plotattributes[:seriescolor]
+    @test last(attributes[:yticks]) == [
+        "GPU & <test> · PID 5 · Ctx 1 · Stream 2",
+        "",
+        "GPU & <test> · PID 5 · Ctx 1 · Stream 3",
+    ]
+    @test first(attributes[:annotations])[3][1] == "kernel <a>&"
 
-    # The overlapping kernel and copy occupy rows 21 pixels apart in stream 2.
-    @test occursin(
-        r"y=\"79\" width=\"[^\"]+\" height=\"17\" rx=\"2\" fill=\"#1d4ed8\"", svg
-    )
-    @test occursin(
-        r"y=\"100\" width=\"[^\"]+\" height=\"17\" rx=\"2\" fill=\"#0f766e\"", svg
-    )
+    # Overlap in stream 2 occupies rows one and two. Stream 3 uses row three.
+    x, y = kernels.args
+    @test x[1:2] == [0, 18]
+    @test x[7:8] == [18, 28]
+    @test count(isnan, x) == 1
+    @test !isnan(last(x))
+    @test y[1] ≈ 1 - 0.34
+    @test y[7] ≈ 3 - 0.34
+    @test memory.args[1][1:2] == [3, 28]
+    @test memory.args[2][1] ≈ 2 - 0.34
 
-    @test_throws ArgumentError gpu_timeline(trace; window=(10ns, 10ns))
+    for wrap in (Tables.rowtable, Tables.columntable)
+        data = _timeline_series(wrap(trace); window=(12ns, 40ns))
+        @test isequal(getproperty.(data, :args), getproperty.(series, :args))
+    end
+    @test_throws ArgumentError _timeline_series(trace; window=(10ns, 10ns))
     @test_throws ArgumentError gpu_timeline(trace; width=300)
-    @test occursin("No CUDA GPU activity", sprint(show, mime, gpu_timeline(trace[1:0])))
-    @test occursin(
-        "No CUDA GPU activity",
-        sprint(show, mime, gpu_timeline(trace; window=(100ns, 200ns))),
-    )
+    for empty in (trace[1:0], trace)
+        data = only(_timeline_series(empty; window=(100ns, 200ns)))
+        @test isempty(first(data.args))
+        @test occursin("No CUDA GPU activity", only(data.plotattributes[:annotations])[3])
+    end
 
-    no_metadata = load_trace([(
-        Start="0 ns", Duration="10 ns", Name="kernel", Device="GPU"
-    )])
-    @test occursin(
-        "PID — · Ctx — · Stream —", sprint(show, mime, gpu_timeline(no_metadata))
-    )
+    no_metadata = load_trace([(Start="0 ns", Duration="2 μs", Name="kernel")])
+    data = only(_timeline_series(no_metadata))
+    @test occursin("PID — · Ctx — · Stream —", only(last(data.plotattributes[:yticks])))
+    @test data.plotattributes[:xlabel] == "Time (μs)"
+    @test data.plotattributes[:xlims] == (0, 2)
+
+    # Two hosts may reuse the same PID, context and stream. The first two
+    # bars share a series but must retain their own hover labels.
+    hosts = load_trace([
+        (Start=1, Duration=2, Name="first", globalPid=5 << 24),
+        (Start=3, Duration=1, Name="second", globalPid=5 << 24),
+        (Start=1, Duration=2, Name="third", globalPid=(Int64(1) << 48) | (5 << 24)),
+    ])
+    bars, ticks, _, _, _ = NsightSystems.Recipes._timeline_data(hosts, nothing, 1000, true)
+    @test length(unique(ticks)) == 2
+    @test all(occursin("PID 5", label) for label in ticks)
+    @test length(bars.kernel.hover) == 3
+    @test startswith.(bars.kernel.hover, ["first", "second", "third"]) == fill(true, 3)
 end

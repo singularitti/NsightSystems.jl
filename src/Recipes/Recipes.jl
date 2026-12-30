@@ -1,11 +1,14 @@
 module Recipes
 
-using Statistics: mean, median, std
+using Base: @kwdef
 using Tables: Tables, rows
 using Unitful: Quantity, s, ms, μs, ns, uconvert, ustrip
 
+export Category, CUDA_API, CUDA_KERNEL, MEMORY_OPER
+
 const Microsecond = typeof(1.0μs)
 const Nanosecond = typeof(1.0ns)
+const LaunchDims = NTuple{3,Union{Missing,Int64}}
 
 # A vector of report rows is a table, including when it has no records.
 abstract type ReportRow <: Tables.AbstractRow end
@@ -16,12 +19,11 @@ function Tables.schema(::AbstractVector{T}) where {T<:ReportRow}
     return Tables.Schema(fieldnames(T), fieldtypes(T))
 end
 
-export Category, CUDA_API, CUDA_KERNEL, MEMORY_OPER
-
 "Operation categories used by the CUDA summary reports."
 @enum Category CUDA_API CUDA_KERNEL MEMORY_OPER
 
 include("columns.jl")
+include("statistics.jl")
 include("cuda_gpu_trace.jl")
 include("cuda_gpu_sum.jl")
 include("tables.jl")

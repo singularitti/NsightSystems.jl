@@ -1,3 +1,7 @@
+const TIME_UNITS = Dict(
+    "s" => s, "ms" => ms, "us" => μs, "μs" => μs, "µs" => μs, "ns" => ns
+)
+
 # Nsight can put units in the column names or in individual cells. Recognize
 # the original CSV labels as well as CSV.jl's normalized Julia identifiers.
 function _columns(row)
@@ -40,9 +44,9 @@ _int(::Missing) = missing
 _text(x) = string(x)
 _text(::Missing) = missing
 
-const TIME_UNITS = Dict(
-    "s" => s, "ms" => ms, "us" => μs, "μs" => μs, "µs" => μs, "ns" => ns
-)
+_int_cell(row, columns, name) = _int(_cell(row, columns, name))
+_int_field(row, key, default=missing) = _int(_field(row, key, default))
+
 function _measurement(value, unit)
     value isa Real && return (Float64(value), unit)
     m = match(
@@ -84,4 +88,5 @@ function _load_rows(parse_row, ::Type{T}, table) where {T}
     return result
 end
 
-_events(trace) = rows(trace)
+# Tables.Row supplies property access even for dictionary-backed rows.
+_report_rows(table) = (Tables.Row(row) for row in rows(table))

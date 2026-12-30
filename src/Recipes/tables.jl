@@ -1,5 +1,13 @@
 export open_report, cuda_gpu_trace, cuda_api_trace, load_api_trace, APIEvent
 
+const GPU_TABLES = (
+    :CUPTI_ACTIVITY_KIND_KERNEL, :CUPTI_ACTIVITY_KIND_MEMCPY, :CUPTI_ACTIVITY_KIND_MEMSET
+)
+const KERNEL_NAME_COLUMNS = (
+    demangled=:demangledName, base=:shortName, mangled=:mangledName
+)
+const ID_MASK = Int64(0xffffff)
+
 function _open_sqlite end
 
 """
@@ -45,18 +53,18 @@ function _table(source, key; optional=false)
     return rows(table)
 end
 
-function _lookup(source, key, column)
+function _export_labels(source, key, column)
     lookup = Dict{Int64,String}()
     for row in _table(source, key; optional=true)
         label = _field(row, column)
-        ismissing(label) || (lookup[_int(_field(row, :id))] = string(label))
+        ismissing(label) || (lookup[_int_field(row, :id)] = string(label))
     end
     return lookup
 end
 
-_strings(source) = _lookup(source, :StringIds, :value)
+_strings(source) = _export_labels(source, :StringIds, :value)
 
-function _label(value, strings)
+function _resolve_label(value, strings)
     ismissing(value) && return missing
     if value isa AbstractString
         id = tryparse(Int64, strip(value))
@@ -66,9 +74,9 @@ function _label(value, strings)
     return get(strings, value, missing)
 end
 
-function _kernel_name(row, strings, name)
-    for key in (name, :demangledName, :shortName, :name, :mangledName)
-        label = _label(_field(row, key), strings)
+function _kernel_name(row, strings, preferred_column)
+    for key in (preferred_column, :demangledName, :shortName, :name, :mangledName)
+        label = _resolve_label(_field(row, key), strings)
         ismissing(label) || return label
     end
     return throw(
@@ -76,16 +84,12 @@ function _kernel_name(row, strings, name)
     )
 end
 
-function _interval(row)
+function _export_timing(row)
     start = _int(_required(_field(row, :start), "start"))
     stop = _int(_required(_field(row, :end), "end"))
     stop >= start || throw(ArgumentError("event ends before it starts"))
     return start * ns, (stop - start) * ns
 end
-
-const GPU_TABLES = (
-    :CUPTI_ACTIVITY_KIND_KERNEL, :CUPTI_ACTIVITY_KIND_MEMCPY, :CUPTI_ACTIVITY_KIND_MEMSET
-)
 
 """
     cuda_gpu_trace(source; name=:demangled)
@@ -96,13 +100,15 @@ export table name, or a SQLite connection inside `open_report`. Kernel names may
 be `:demangled`, `:base` or `:mangled`, with fallback to available names.
 """
 function cuda_gpu_trace(source; name=:demangled)
-    names = (demangled=:demangledName, base=:shortName, mangled=:mangledName)
-    name in keys(names) ||
+    name in keys(KERNEL_NAME_COLUMNS) ||
         throw(ArgumentError("name must be :demangled, :base or :mangled"))
-    strings = _strings(source)
-    devices = _lookup(source, :TARGET_INFO_GPU, :name)
-    directions = _lookup(source, :ENUM_CUDA_MEMCPY_OPER, :label)
-    kinds = _lookup(source, :ENUM_CUDA_MEM_KIND, :label)
+    name_column = KERNEL_NAME_COLUMNS[name]
+    labels = (;
+        strings=_strings(source),
+        devices=_export_labels(source, :TARGET_INFO_GPU, :name),
+        directions=_export_labels(source, :ENUM_CUDA_MEMCPY_OPER, :label),
+        kinds=_export_labels(source, :ENUM_CUDA_MEM_KIND, :label),
+    )
 
     events = TraceEvent[]
     found = false
@@ -110,111 +116,132 @@ function cuda_gpu_trace(source; name=:demangled)
         table = _source_table(source, key)
         isnothing(table) && continue
         found = true
-        is_kernel = key == :CUPTI_ACTIVITY_KIND_KERNEL
-        is_copy = key == :CUPTI_ACTIVITY_KIND_MEMCPY
         for row in rows(table)
-            start, duration = _interval(row)
-            device = _int(_field(row, :deviceId))
-            device_label =
-                ismissing(device) ? "" : "$(get(devices, device, "GPU")) ($device)"
-            green = _int(_field(row, :greenContextId, 0))
-            if is_kernel
-                operation = _kernel_name(row, strings, names[name])
-            elseif is_copy
-                kind = _int(_required(_field(row, :copyKind), "copyKind"))
-                operation = "[CUDA memcpy $(get(directions, kind, "kind $kind"))]"
-            else
-                operation = "[CUDA memset]"
-            end
-            bytes = is_kernel ? missing : _int(_field(row, :bytes))
-            throughput = if !ismissing(bytes) && duration > 0ns
-                string(bytes * 1e9 / ustrip(ns, duration), " B/s")
-            else
-                missing
-            end
-            push!(
-                events,
-                TraceEvent(;
-                    start_time=start,
-                    duration,
-                    correlation_id=_int(_field(row, :correlationId)),
-                    grid_x=_int(_field(row, :gridX)),
-                    grid_y=_int(_field(row, :gridY)),
-                    grid_z=_int(_field(row, :gridZ)),
-                    block_x=_int(_field(row, :blockX)),
-                    block_y=_int(_field(row, :blockY)),
-                    block_z=_int(_field(row, :blockZ)),
-                    registers_per_thread=_int(_field(row, :registersPerThread)),
-                    static_shared_memory=_text(_field(row, :staticSharedMemory)),
-                    dynamic_shared_memory=_text(_field(row, :dynamicSharedMemory)),
-                    bytes=_text(bytes),
-                    throughput,
-                    source_memory_kind=get(
-                        kinds, _int(_field(row, is_copy ? :srcKind : :memKind)), missing
-                    ),
-                    destination_memory_kind=get(
-                        kinds, _int(_field(row, :dstKind)), missing
-                    ),
-                    device=device_label,
-                    context_id=_int(_field(row, :contextId)),
-                    green_context=iszero(green) ? missing : string(green),
-                    stream_id=_int(_field(row, :streamId)),
-                    operation,
-                    global_pid=_int(_field(row, :globalPid)),
-                ),
-            )
+            push!(events, _read_export_gpu_event(row, key, name_column, labels))
         end
     end
     found || throw(ArgumentError("report has no CUPTI kernel, memcpy or memset tables"))
     return sort!(events; by=e -> e.start_time)
 end
 
-"A CUDA runtime call with its process, thread, and correlation identifiers."
-Base.@kwdef struct APIEvent <: ReportRow
+function _read_export_gpu_event(row, table, name_column, labels)
+    is_kernel = table == :CUPTI_ACTIVITY_KIND_KERNEL
+    is_copy = table == :CUPTI_ACTIVITY_KIND_MEMCPY
+    start_time, duration = _export_timing(row)
+    device_id = _int_field(row, :deviceId)
+    device =
+        ismissing(device_id) ? "" : "$(get(labels.devices, device_id, "GPU")) ($device_id)"
+    green_context = _int_field(row, :greenContextId, 0)
+    operation = if is_kernel
+        _kernel_name(row, labels.strings, name_column)
+    elseif is_copy
+        kind = _int(_required(_field(row, :copyKind), "copyKind"))
+        "[CUDA memcpy $(get(labels.directions, kind, "kind $kind"))]"
+    else
+        "[CUDA memset]"
+    end
+    bytes = is_kernel ? missing : _int_field(row, :bytes)
+    throughput = if !ismissing(bytes) && duration > 0ns
+        string(bytes * 1e9 / ustrip(ns, duration), " B/s")
+    else
+        missing
+    end
+    source_kind = _int_field(row, is_copy ? :srcKind : :memKind)
+    destination_kind = _int_field(row, :dstKind)
+    return TraceEvent(;
+        start_time,
+        duration,
+        correlation_id=_int_field(row, :correlationId),
+        grid_x=_int_field(row, :gridX),
+        grid_y=_int_field(row, :gridY),
+        grid_z=_int_field(row, :gridZ),
+        block_x=_int_field(row, :blockX),
+        block_y=_int_field(row, :blockY),
+        block_z=_int_field(row, :blockZ),
+        registers_per_thread=_int_field(row, :registersPerThread),
+        static_shared_memory=_text(_field(row, :staticSharedMemory)),
+        dynamic_shared_memory=_text(_field(row, :dynamicSharedMemory)),
+        bytes=_text(bytes),
+        throughput,
+        source_memory_kind=get(labels.kinds, source_kind, missing),
+        destination_memory_kind=get(labels.kinds, destination_kind, missing),
+        device,
+        context_id=_int_field(row, :contextId),
+        green_context=iszero(green_context) ? missing : string(green_context),
+        stream_id=_int_field(row, :streamId),
+        operation,
+        global_pid=_int_field(row, :globalPid),
+    )
+end
+
+"""
+    APIEvent
+
+A CUDA runtime call with timing and identifiers for the calling process and thread.
+See [`cuda_api_trace`](@ref) and [`load_api_trace`](@ref) for supported inputs.
+"""
+@kwdef struct APIEvent <: ReportRow
+    "Start time in Unitful nanoseconds"
     start_time::Nanosecond
+    "Elapsed time in Unitful nanoseconds"
     duration::Nanosecond
+    "CUDA API function name with any trailing `_vNNNN` suffix removed"
     operation::String
+    "Original name identifier from the export's StringIds table"
     name_id::Union{Missing,Int64} = missing
+    "Correlation ID used to identify associated GPU operations within the same process"
     correlation_id::Union{Missing,Int64}
+    "Packed process identifier used to match this call to a GPU operation"
     global_pid::Union{Missing,Int64}
+    "Process ID of the caller"
     pid::Union{Missing,Int64}
+    "Thread ID of the caller"
     tid::Union{Missing,Int64}
+    "CUDA API return value"
     result::Union{Missing,Int64}
+    "Priority of the calling thread, if recorded"
     priority::Union{Missing,Int64}
+    "Name of the calling thread, if recorded"
     thread_name::Union{Missing,String}
 end
 
-const ID_MASK = Int64(0xffffff)
-_api_name(name) = replace(name, r"_v\d{4}$" => "")
+_strip_api_version(name) = replace(name, r"_v\d{4}$" => "")
 
-"Build a CUDA runtime trace from CUPTI_ACTIVITY_KIND_RUNTIME and StringIds."
+"""
+    cuda_api_trace(source)
+
+Build a chronological CUDA runtime trace from the `CUPTI_ACTIVITY_KIND_RUNTIME`
+and `StringIds` export tables, with optional thread metadata from `ThreadNames`.
+Accept a named tuple or dictionary of Tables.jl sources keyed by export table
+name, or a SQLite connection inside [`open_report`](@ref).
+"""
 function cuda_api_trace(source)
     strings = _strings(source)
     threads = Dict{Int64,Tuple{Union{Missing,Int64},Union{Missing,String}}}()
     for row in _table(source, :ThreadNames; optional=true)
-        threads[_int(_field(row, :globalTid))] = (
-            _int(_field(row, :priority)), _label(_field(row, :nameId), strings)
+        threads[_int_field(row, :globalTid)] = (
+            _int_field(row, :priority), _resolve_label(_field(row, :nameId), strings)
         )
     end
     events = APIEvent[]
     for row in _table(source, :CUPTI_ACTIVITY_KIND_RUNTIME)
-        start, duration = _interval(row)
-        thread = _int(_field(row, :globalTid))
+        start_time, duration = _export_timing(row)
+        thread = _int_field(row, :globalTid)
         priority, thread_name = get(threads, thread, (missing, missing))
-        name_id = _int(_field(row, :nameId))
+        name_id = _int_field(row, :nameId)
         name = get(strings, name_id, _field(row, :name))
         push!(
             events,
             APIEvent(;
-                start_time=start,
+                start_time,
                 duration,
-                operation=_api_name(_required(name, "API name from StringIds")),
+                operation=_strip_api_version(_required(name, "API name from StringIds")),
                 name_id,
-                correlation_id=_int(_field(row, :correlationId)),
+                correlation_id=_int_field(row, :correlationId),
                 global_pid=ismissing(thread) ? missing : thread & ~ID_MASK,
                 pid=ismissing(thread) ? missing : (thread >> 24) & ID_MASK,
                 tid=ismissing(thread) ? missing : thread & ID_MASK,
-                result=_int(_field(row, :returnValue)),
+                result=_int_field(row, :returnValue),
                 priority,
                 thread_name,
             ),
@@ -223,24 +250,30 @@ function cuda_api_trace(source)
     return sort!(events; by=e -> e.start_time)
 end
 
-"Read a formatted cuda_api_trace table, using Pid and Tid when available."
-function load_api_trace(table)
-    return _load_rows(APIEvent, table) do row, columns
-        cell(name) = _cell(row, columns, name)
-        pid = _int(cell("pid"))
-        duration = _time(row, columns, "duration")
-        duration >= 0ns || throw(ArgumentError("negative API duration"))
-        return APIEvent(;
-            start_time=_time(row, columns, "start"),
-            duration,
-            operation=_api_name(string(_required(cell("name"), "Name"))),
-            correlation_id=_int(cell("corrid")),
-            global_pid=ismissing(pid) ? missing : pid << 24,
-            pid,
-            tid=_int(cell("tid")),
-            result=_int(cell("result")),
-            priority=_int(cell("tpri")),
-            thread_name=_text(cell("threadname")),
-        )
-    end
+"""
+    load_api_trace(table)
+
+Read a formatted `cuda_api_trace` report as `APIEvent` records. The table must
+include Start, Duration and Name. Bare numeric times default to nanoseconds.
+Read process and thread IDs from Pid and Tid when available.
+"""
+load_api_trace(table) = _load_rows(_read_api_event, APIEvent, table)
+
+function _read_api_event(row, columns)
+    pid = _int_cell(row, columns, "pid")
+    duration = _time(row, columns, "duration")
+    duration >= 0ns || throw(ArgumentError("negative API duration"))
+    name = _required(_cell(row, columns, "name"), "Name")
+    return APIEvent(;
+        start_time=_time(row, columns, "start"),
+        duration,
+        operation=_strip_api_version(string(name)),
+        correlation_id=_int_cell(row, columns, "corrid"),
+        global_pid=_packed_pid(pid),
+        pid,
+        tid=_int_cell(row, columns, "tid"),
+        result=_int_cell(row, columns, "result"),
+        priority=_int_cell(row, columns, "tpri"),
+        thread_name=_text(_cell(row, columns, "threadname")),
+    )
 end

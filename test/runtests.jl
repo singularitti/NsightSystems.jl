@@ -6,6 +6,7 @@ using Test
 
 @testset "NsightSystems.jl" begin
     include("cuda.jl")
+    include("launches.jl")
     include("intervals.jl")
     include("ranges.jl")
     include("mpi.jl")

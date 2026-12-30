@@ -2,18 +2,85 @@ export Summary, load_summary, is_time_consistent, check_total_time, get_total_ti
 export cuda_gpu_sum, cuda_gpu_kern_sum, cuda_gpu_kern_gb_sum, cuda_gpu_kern_hist
 export cuda_gpu_mem_time_sum, cuda_gpu_mem_size_sum, cuda_api_sum, cuda_api_gpu_sum
 
-"CUDA operation timing statistics. The time fraction is on a scale of 0 to 1."
-struct Summary <: ReportRow
+const BYTE_SCALES = Dict(
+    "" => 1,
+    "B" => 1,
+    "kB" => 1e3,
+    "KB" => 1e3,
+    "MB" => 1e6,
+    "GB" => 1e9,
+    "TB" => 1e12,
+    "KiB" => 1024,
+    "MiB" => 1024^2,
+    "GiB" => 1024.0^3,
+    "TiB" => 1024.0^4,
+)
+
+"Timing statistics for a group of CUDA operations."
+@kwdef struct Summary <: ReportRow
+    "Fraction of the summed operation time, between zero and one."
     time_fraction::Float64
+    "Sum of the individual durations in microseconds, including overlaps."
     total_time::Microsecond
+    "Number of calls or GPU operations."
     instances::Int64
+    "Arithmetic mean of the durations in microseconds."
     average_time::Microsecond
+    "Median duration in microseconds."
     median_time::Microsecond
+    "Shortest duration in microseconds."
     min_time::Microsecond
+    "Longest duration in microseconds."
     max_time::Microsecond
+    "Sample standard deviation in nanoseconds, zero for a single observation."
     std_dev::Nanosecond
+    "Operation category, one of CUDA_API, CUDA_KERNEL and MEMORY_OPER."
+    category::Category
+    "Displayed API, kernel or memory operation name."
+    operation::String
+end
+
+struct CUDAGroup
     category::Category
     operation::String
+    name_id::Union{Int64,Missing}
+end
+
+struct KernelConfiguration
+    operation::String
+    grid::LaunchDims
+    block::LaunchDims
+end
+
+@kwdef struct GridBlockSummary <: ReportRow
+    time_fraction::Float64
+    total_time::Nanosecond
+    instances::Int
+    average_time::Nanosecond
+    median_time::Nanosecond
+    min_time::Nanosecond
+    max_time::Nanosecond
+    std_dev::Nanosecond
+    operation::String
+    grid::LaunchDims
+    block::LaunchDims
+end
+
+struct KernelDuration <: ReportRow
+    operation::String
+    duration::Nanosecond
+    device::String
+end
+
+@kwdef struct MemorySizeSummary <: ReportRow
+    operation::String
+    total_bytes::Float64
+    instances::Int
+    average_bytes::Float64
+    median_bytes::Float64
+    min_bytes::Float64
+    max_bytes::Float64
+    std_dev_bytes::Float64
 end
 
 function _parse_category(value)
@@ -45,188 +112,153 @@ function load_summary(table; category=nothing)
             _cell(row, columns, "numcalls", _cell(row, columns, "count")),
         )
         n = _int(_required(count, "Instances"))
-        return Summary(
-            percent / 100,
-            _time(row, columns, "totaltime"),
-            n,
-            _time(row, columns, "avg"),
-            _time(row, columns, "med"),
-            _time(row, columns, "min"),
-            _time(row, columns, "max"),
-            _time(row, columns, "stddev"; default=n == 1 ? 0ns : missing),
-            _parse_category(kind),
-            string(_required(operation, "Operation")),
+        return Summary(;
+            time_fraction=percent / 100,
+            total_time=_time(row, columns, "totaltime"),
+            instances=n,
+            average_time=_time(row, columns, "avg"),
+            median_time=_time(row, columns, "med"),
+            min_time=_time(row, columns, "min"),
+            max_time=_time(row, columns, "max"),
+            std_dev=_time(row, columns, "stddev"; default=n == 1 ? 0ns : missing),
+            category=_parse_category(kind),
+            operation=string(_required(operation, "Operation")),
         )
     end
 end
 
-"Check that the mean and median lie between the reported minimum and maximum."
+"""
+    is_time_consistent(summary)
+
+Check that the mean and median lie between the reported minimum and maximum.
+"""
 is_time_consistent(summary::Summary) =
     summary.min_time <= summary.median_time <= summary.max_time &&
     summary.min_time <= summary.average_time <= summary.max_time
 
-"Check whether the instance count times the mean matches the total within relative tolerance."
+"""
+    check_total_time(summary, rtol=0.01)
+
+Check whether the instance count times the mean matches the total within
+the relative tolerance `rtol`.
+"""
 function check_total_time(summary::Summary, rtol=0.01)
     expected = summary.instances * summary.average_time
     return abs(expected - summary.total_time) <= rtol * abs(summary.total_time)
 end
 
-"Sum durations for one or more CUDA categories, returning zero for absent categories."
+"""
+    get_total_time(summary, categories)
+
+Sum durations in microseconds for one or more CUDA categories, returning
+zero for absent categories.
+"""
 get_total_time(summary, category::Category) = get_total_time(summary, (category,))
 function get_total_time(summary, categories)
     total = 0.0μs
-    for item in rows(summary)
+    for item in _report_rows(summary)
         item.category in categories && (total += item.total_time)
     end
     return total
 end
 
-_stddev(values) = length(values) == 1 ? 0.0 : std(values)
-
-# Declare column types even when the report is empty or some IDs are missing.
-const TimeStats{T} = @NamedTuple{
-    time_fraction::Float64,
-    total_time::T,
-    instances::Int,
-    average_time::Nanosecond,
-    median_time::Nanosecond,
-    min_time::T,
-    max_time::T,
-    std_dev::Nanosecond,
-}
-const ExportTimeStats = TimeStats{typeof(Int64(1) * ns)}
-
-function _summary_row(stats, labels)
-    names = (fieldnames(stats)..., fieldnames(labels)...)
-    types = Tuple{fieldtypes(stats)...,fieldtypes(labels)...}
-    return NamedTuple{names,types}
-end
-
-# Compute on the original nanoseconds and round only when displaying the table.
-function _time_stats(durations, overall)
-    total = sum(durations)
-    return (;
-        time_fraction=iszero(overall) ? 0.0 : total / overall,
-        total_time=total * ns,
-        instances=length(durations),
-        average_time=mean(durations) * ns,
-        median_time=median(durations) * ns,
-        min_time=minimum(durations) * ns,
-        max_time=maximum(durations) * ns,
-        std_dev=_stddev(durations) * ns,
-    )
-end
-
 function _summarize(gpu, api, filter_category=nothing)
-    groups = Dict{Tuple{Category,String,Union{Int64,Missing}},Vector{Float64}}()
+    groups = Dict{CUDAGroup,Vector{Float64}}()
     overall = 0.0
     for (events, is_api) in ((gpu, false), (api, true))
         for event in events
             category = is_api ? CUDA_API : _category(event)
             isnothing(filter_category) || category == filter_category || continue
             duration = ustrip(ns, event.duration)
-            # The API-only report groups versioned entry points before formatting names.
+            # Only the API report distinguishes versions with the same displayed name.
             id = filter_category === CUDA_API ? event.name_id : missing
-            key = (category, event.operation, id)
+            key = CUDAGroup(category, event.operation, id)
             push!(get!(Vector{Float64}, groups, key), duration)
             overall += duration
         end
     end
     result = Summary[]
-    for ((category, name, _), durations) in groups
+    for (key, durations) in groups
         stats = _time_stats(durations, overall)
-        push!(result, Summary(values(stats)..., category, name))
+        push!(result, Summary(; stats..., category=key.category, operation=key.operation))
     end
     return sort!(result; by=r -> (-r.total_time, r.category, r.operation))
 end
 
-"Summarize GPU time by operation. Concurrent operations contribute their full durations."
-cuda_gpu_sum(trace) = _summarize(_events(trace), ())
+"""
+    cuda_gpu_sum(trace)
 
-"Summarize kernels only, with fractions relative to the sum of kernel durations."
-cuda_gpu_kern_sum(trace) = _summarize(_events(trace), (), CUDA_KERNEL)
+Summarize GPU time by operation. Concurrent operations contribute their full durations.
+"""
+cuda_gpu_sum(trace) = _summarize(_report_rows(trace), ())
 
-"Summarize copies and sets, with fractions relative to total memory operation time."
-cuda_gpu_mem_time_sum(trace) = _summarize(_events(trace), (), MEMORY_OPER)
+"""
+    cuda_gpu_kern_sum(trace)
 
-"Summarize CUDA runtime calls by name ID, falling back to displayed names for formatted traces."
-cuda_api_sum(api) = _summarize((), _events(api), CUDA_API)
+Summarize kernels only, with fractions relative to the sum of kernel durations.
+"""
+cuda_gpu_kern_sum(trace) = _summarize(_report_rows(trace), (), CUDA_KERNEL)
 
-"Combine CUDA runtime calls and GPU operations with a shared time denominator."
-cuda_api_gpu_sum(api, gpu) = _summarize(_events(gpu), _events(api))
+"""
+    cuda_gpu_mem_time_sum(trace)
+
+Summarize copies and sets, with fractions relative to total memory operation time.
+"""
+cuda_gpu_mem_time_sum(trace) = _summarize(_report_rows(trace), (), MEMORY_OPER)
+
+"""
+    cuda_api_sum(api)
+
+Summarize CUDA runtime calls by name ID, falling back to displayed names for formatted traces.
+"""
+cuda_api_sum(api) = _summarize((), _report_rows(api), CUDA_API)
+
+"""
+    cuda_api_gpu_sum(api, gpu)
+
+Combine CUDA runtime calls and GPU operations with a shared time denominator.
+"""
+cuda_api_gpu_sum(api, gpu) = _summarize(_report_rows(gpu), _report_rows(api))
 
 _grid(e) = (e.grid_x, e.grid_y, e.grid_z)
 _block(e) = (e.block_x, e.block_y, e.block_z)
 
-const LaunchDims = NTuple{3,Union{Missing,Int64}}
-const GridBlockRow = _summary_row(
-    TimeStats{Nanosecond},
-    @NamedTuple{operation::String, grid::LaunchDims, block::LaunchDims},
-)
+"""
+    cuda_gpu_kern_gb_sum(trace)
 
-"Group kernel times by name, grid dimensions and block dimensions."
+Group kernel times in nanoseconds by name, grid dimensions and block dimensions.
+"""
 function cuda_gpu_kern_gb_sum(trace)
-    groups = Dict{Tuple{String,LaunchDims,LaunchDims},Vector{Float64}}()
+    groups = Dict{KernelConfiguration,Vector{Float64}}()
     overall = 0.0
-    for event in _events(trace)
+    for event in _report_rows(trace)
         _category(event) == CUDA_KERNEL || continue
         duration = ustrip(ns, event.duration)
-        key = (event.operation, _grid(event), _block(event))
+        key = KernelConfiguration(event.operation, _grid(event), _block(event))
         push!(get!(Vector{Float64}, groups, key), duration)
         overall += duration
     end
-    result = GridBlockRow[
-        (; _time_stats(times, overall)..., operation, grid, block) for
-        ((operation, grid, block), times) in groups
+    result = GridBlockSummary[
+        GridBlockSummary(;
+            _time_stats(times, overall)...,
+            operation=key.operation,
+            grid=key.grid,
+            block=key.block,
+        ) for (key, times) in groups
     ]
     return sort!(result; by=r -> (-r.total_time, r.operation, r.grid, r.block))
 end
 
-const HistogramRow = @NamedTuple{operation::String, duration::Nanosecond, device::String}
+"""
+    cuda_gpu_kern_hist(trace)
 
-"Return positive kernel durations for histogramming, one row per observed kernel."
+Return positive kernel durations in nanoseconds for histogramming, one row per observed kernel.
+"""
 function cuda_gpu_kern_hist(trace)
-    return HistogramRow[
-        (operation=e.operation, duration=e.duration, device=e.device) for
-        e in _events(trace) if _category(e) == CUDA_KERNEL && e.duration > 0ns
+    return KernelDuration[
+        KernelDuration(e.operation, e.duration, e.device) for
+        e in _report_rows(trace) if _category(e) == CUDA_KERNEL && e.duration > 0ns
     ]
-end
-
-const BYTE_SCALES = Dict(
-    "" => 1,
-    "B" => 1,
-    "kB" => 1e3,
-    "KB" => 1e3,
-    "MB" => 1e6,
-    "GB" => 1e9,
-    "TB" => 1e12,
-    "KiB" => 1024,
-    "MiB" => 1024^2,
-    "GiB" => 1024.0^3,
-    "TiB" => 1024.0^4,
-)
-
-const SizeStats{T} = @NamedTuple{
-    total_bytes::T,
-    instances::Int,
-    average_bytes::Float64,
-    median_bytes::Float64,
-    min_bytes::T,
-    max_bytes::T,
-    std_dev_bytes::Float64,
-}
-const MemorySizeRow = _summary_row(@NamedTuple{operation::String}, SizeStats{Float64})
-
-function _size_stats(sizes)
-    return (;
-        total_bytes=sum(sizes),
-        instances=length(sizes),
-        average_bytes=mean(sizes),
-        median_bytes=median(sizes),
-        min_bytes=minimum(sizes),
-        max_bytes=maximum(sizes),
-        std_dev_bytes=_stddev(sizes),
-    )
 end
 
 """
@@ -237,7 +269,7 @@ are supported. Use raw exported tables for exact, unrounded input sizes.
 """
 function cuda_gpu_mem_size_sum(trace)
     groups = Dict{String,Vector{Float64}}()
-    for event in _events(trace)
+    for event in _report_rows(trace)
         _category(event) == MEMORY_OPER || continue
         number, unit = _measurement(_required(event.bytes, "Bytes"), "B")
         haskey(BYTE_SCALES, unit) || throw(ArgumentError("unknown byte unit '$unit'"))
@@ -245,8 +277,9 @@ function cuda_gpu_mem_size_sum(trace)
         isfinite(bytes) && bytes >= 0 || throw(ArgumentError("invalid number of bytes"))
         push!(get!(Vector{Float64}, groups, event.operation), bytes)
     end
-    result = MemorySizeRow[
-        (; operation, _size_stats(sizes)...) for (operation, sizes) in groups
+    result = MemorySizeSummary[
+        MemorySizeSummary(; operation, _size_stats(sizes)...) for
+        (operation, sizes) in groups
     ]
     return sort!(result; by=r -> (-r.total_bytes, r.operation))
 end
