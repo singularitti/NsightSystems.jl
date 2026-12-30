@@ -1,98 +1,86 @@
-export end_time, load_trace
+export TraceEvent, end_time, load_trace
 
-"Represents a CUDA trace event with timing, resource, and execution details"
-struct TraceEvent
-    "Start time of trace event in milliseconds"
-    start_time::Millisecond
-    "Length of event in microseconds"
-    duration::Microsecond
-    "Correlation ID"
-    correlation_id::Int64
-    "Grid X value"
-    grid_x::Union{Int64,Missing}
-    "Grid Y value"
-    grid_y::Union{Int64,Missing}
-    "Grid Z value"
-    grid_z::Union{Int64,Missing}
-    "Block X value"
-    block_x::Union{Int64,Missing}
-    "Block Y value"
-    block_y::Union{Int64,Missing}
-    "Block Z value"
-    block_z::Union{Int64,Missing}
-    "Registers per thread"
-    registers_per_thread::Union{Int64,Missing}
-    "Size of static shared memory"
-    static_shared_memory::Union{String,Missing}
-    "Size of dynamic shared memory"
-    dynamic_shared_memory::Union{String,Missing}
-    "Size of memory operation"
-    bytes::Union{String,Missing}
-    "Throughput in MB per Second"
-    throughput::Union{String,Missing}
-    "Memcpy source memory kind or memset memory kind"
-    source_memory_kind::Union{String,Missing}
-    "Memcpy destination memory kind"
-    destination_memory_kind::Union{String,Missing}
-    "GPU device name and ID"
-    device::String
-    "Context ID"
-    context_id::Int64
-    "Green context ID"
-    green_context::Union{String,Missing}
-    "Stream ID"
-    stream_id::Int64
-    "Trace event name"
+"""A CUDA GPU operation. Time fields are Unitful nanoseconds. The packed
+process identifier is missing in most formatted GPU trace reports."""
+Base.@kwdef struct TraceEvent <: ReportRow
+    start_time::Nanosecond
+    duration::Nanosecond
+    correlation_id::Union{Int64,Missing} = missing
+    grid_x::Union{Int64,Missing} = missing
+    grid_y::Union{Int64,Missing} = missing
+    grid_z::Union{Int64,Missing} = missing
+    block_x::Union{Int64,Missing} = missing
+    block_y::Union{Int64,Missing} = missing
+    block_z::Union{Int64,Missing} = missing
+    registers_per_thread::Union{Int64,Missing} = missing
+    static_shared_memory::Union{String,Missing} = missing
+    dynamic_shared_memory::Union{String,Missing} = missing
+    bytes::Union{String,Missing} = missing
+    throughput::Union{String,Missing} = missing
+    source_memory_kind::Union{String,Missing} = missing
+    destination_memory_kind::Union{String,Missing} = missing
+    device::String = ""
+    context_id::Union{Int64,Missing} = missing
+    green_context::Union{String,Missing} = missing
+    stream_id::Union{Int64,Missing} = missing
     operation::String
+    global_pid::Union{Int64,Missing} = missing
 end
 
-end_time(trace) = trace.start_time + trace.duration
+# Preserve the original positional constructor for GPU traces without a PID.
+TraceEvent(fields::Vararg{Any,21}) = TraceEvent(fields..., missing)
 
-function load_trace(table)
-    return map(rows(table)) do element
-        start_ms = _uparse(element.Start)
-        duration_μs = _uparse(element.Duration)
-        corr_id = element.CorrId
-        grid_x = element.GrdX
-        grid_y = element.GrdY
-        grid_z = element.GrdZ
-        block_x = element.BlkX
-        block_y = element.BlkY
-        block_z = element.BlkZ
-        reg_per_trd = element.Reg_Trd  # The name has been normalized into a valid Julia identifier symbol
-        stc_smem = element.StcSMem
-        dym_smem = element.DymSMem
-        bytes = element.Bytes
-        throughput = element.Throughput
-        src_mem_kd = element.SrcMemKd
-        dst_mem_kd = element.DstMemKd
-        device = element.Device
-        ctx = element.Ctx
-        green_ctx = element.GreenCtx
-        strm = element.Strm
-        operation = element.Name
-        TraceEvent(
-            start_ms,
-            duration_μs,
-            corr_id,
-            grid_x,
-            grid_y,
-            grid_z,
-            block_x,
-            block_y,
-            block_z,
-            reg_per_trd,
-            stc_smem,
-            dym_smem,
-            bytes,
-            throughput,
-            src_mem_kd,
-            dst_mem_kd,
-            device,
-            ctx,
-            green_ctx,
-            strm,
-            operation,
+"Return the start time plus the duration of a trace event."
+end_time(event) = event.start_time + event.duration
+
+function _category(event)
+    memory =
+        !ismissing(event.bytes) ||
+        startswith(event.operation, "[CUDA memcpy") ||
+        event.operation == "[CUDA memset]"
+    return memory ? MEMORY_OPER : CUDA_KERNEL
+end
+
+"""
+    load_trace(table; pid=missing)
+
+Read a formatted `cuda_gpu_trace` report from a Tables.jl source. Start,
+Duration and Name are required. Bare numeric times default to nanoseconds.
+Optional fields may be absent, empty, `missing` or a dash. For a single-process
+report without a process identifier, supply the process ID as `pid`.
+"""
+function load_trace(table; pid=missing)
+    return _load_rows(TraceEvent, table) do row, columns
+        cell(name) = _cell(row, columns, name)
+        duration = _time(row, columns, "duration")
+        duration >= 0ns || throw(ArgumentError("negative GPU duration"))
+        return TraceEvent(;
+            start_time=_time(row, columns, "start"),
+            duration,
+            correlation_id=_int(cell("corrid")),
+            grid_x=_int(cell("grdx")),
+            grid_y=_int(cell("grdy")),
+            grid_z=_int(cell("grdz")),
+            block_x=_int(cell("blkx")),
+            block_y=_int(cell("blky")),
+            block_z=_int(cell("blkz")),
+            registers_per_thread=_int(cell("regtrd")),
+            static_shared_memory=_with_unit(row, columns, "stcsmem"),
+            dynamic_shared_memory=_with_unit(row, columns, "dymsmem"),
+            bytes=_with_unit(row, columns, "bytes"),
+            throughput=_with_unit(row, columns, "throughput"),
+            source_memory_kind=_text(cell("srcmemkd")),
+            destination_memory_kind=_text(cell("dstmemkd")),
+            device=string(coalesce(cell("device"), "")),
+            context_id=_int(cell("ctx")),
+            green_context=_text(cell("greenctx")),
+            stream_id=_int(cell("strm")),
+            operation=string(_required(cell("name"), "Name")),
+            global_pid=coalesce(
+                _int(cell("globalpid")), _packed_pid(coalesce(cell("pid"), pid))
+            ),
         )
     end
 end
+
+_packed_pid(pid) = ismissing(pid) ? missing : _int(pid) << 24

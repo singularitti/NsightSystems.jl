@@ -12,12 +12,7 @@ makedocs(;
         edit_link="main",
         assets=String[],
     ),
-    pages=[
-        "Home" => "index.md",
-    ],
+    pages=["Home" => "index.md", "Analyzing reports" => "man/reports.md"],
 )
 
-deploydocs(;
-    repo="github.com/singularitti/NsightSystems.jl",
-    devbranch="main",
-)
+deploydocs(; repo="github.com/singularitti/NsightSystems.jl", devbranch="main")

@@ -1,16 +1,35 @@
 module Recipes
 
-using Tables: rows
-using Unitful: Quantity, dimension, uparse, ms, μs, ns
+using Statistics: mean, median, std
+using Tables: Tables, rows
+using Unitful: Quantity, s, ms, μs, ns, uconvert, ustrip
 
-Millisecond = Quantity{Float64,dimension(ms),typeof(ms)}
-Microsecond = Quantity{Float64,dimension(μs),typeof(μs)}
-Nanosecond = Quantity{Float64,dimension(ns),typeof(ns)}
+const Microsecond = typeof(1.0μs)
+const Nanosecond = typeof(1.0ns)
 
-_uparse(str) = uparse(replace(str, " " => ""))
+# A vector of report rows is a table, including when it has no records.
+abstract type ReportRow <: Tables.AbstractRow end
+Tables.columnnames(row::ReportRow) = fieldnames(typeof(row))
+Tables.getcolumn(row::ReportRow, name::Symbol) = getfield(row, name)
+Tables.getcolumn(row::ReportRow, i::Int) = getfield(row, i)
+function Tables.schema(::AbstractVector{T}) where {T<:ReportRow}
+    return Tables.Schema(fieldnames(T), fieldtypes(T))
+end
 
+export Category, CUDA_API, CUDA_KERNEL, MEMORY_OPER
+
+"Operation categories used by the CUDA summary reports."
+@enum Category CUDA_API CUDA_KERNEL MEMORY_OPER
+
+include("columns.jl")
 include("cuda_gpu_trace.jl")
 include("cuda_gpu_sum.jl")
+include("tables.jl")
+include("launches.jl")
+include("ranges.jl")
+include("mpi.jl")
+include("intervals.jl")
+include("visualization.jl")
 include("show.jl")
 
 end

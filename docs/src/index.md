@@ -17,7 +17,10 @@ This repository is created and maintained by
 
 ## Package features
 
-
+Analyze existing Nsight Systems exports using Julia. Start with
+[Analyzing reports](@ref) to load tables, inspect CUDA execution times,
+and render a GPU timeline. The analysis runs without Python or an
+installation of Nsight Systems.
 
 ## Installation
 
@@ -71,11 +74,11 @@ Depth = 3
 ## Library outline
 
 ```@contents
-Pages = ["lib/public.md", "lib/internals.md"]
+Pages = ["man/reports.md"]
 ```
 
 ### [Index](@id main-index)
 
 ```@index
-Pages = ["lib/public.md"]
+Pages = ["man/reports.md"]
 ```
