@@ -17,14 +17,28 @@ This repository is created and maintained by
 
 ## Package features
 
-Analyze existing Nsight Systems exports using Julia. Start with
-[Analyzing reports](@ref) to load tables, inspect CUDA execution times,
-and render a GPU timeline. The analysis runs without Python or an
-installation of Nsight Systems.
+`NsightSystems.jl` reads the tables exported by NVIDIA Nsight Systems.
+You can analyze a capture on a machine without a GPU, Python, or the
+`nsys` command.
+
+- [Analyzing reports](@ref) shows how to open a SQLite export and read
+  the original columns with `report.tables`.
+- [Definitions and conventions](@ref) explains why the sum of kernel
+  durations can exceed the elapsed time.
+- [Examples](@ref) walks through a CUDA launch, a GPU timeline, CPU
+  scheduling, and sampled GPU counters. Start with the in-memory examples if you
+  do not have a capture file.
+- [NVIDIA reports and recipes](@ref) lists the Julia functions corresponding
+  to the NVIDIA analysis names.
+
+!!! tip
+    If you have a `.nsys-rep` file, first export it to SQLite in Nsight
+    Systems. See [Choosing an input](@ref) for the supported formats.
 
 ## Installation
 
-The package can be installed with the Julia package manager.
+To use the development version, see the [Installation Guide](@ref).
+If your registry contains NsightSystems, you can install it by name.
 From [the Julia REPL](https://docs.julialang.org/en/v1/stdlib/REPL/), type `]` to enter
 the [Pkg mode](https://docs.julialang.org/en/v1/stdlib/REPL/#Pkg-mode) and run:
 
@@ -45,8 +59,8 @@ import Pkg; Pkg.add("NsightSystems")
 
 ## Project status
 
-The package is developed for and tested against Julia `v1.6` and above on Linux, macOS, and
-Windows.
+The package supports Julia 1.6.7 and later. The SQLite and DataFrames
+extensions require Julia 1.9 or later.
 
 ## Questions and contributions
 
@@ -63,6 +77,9 @@ a few guidelines that should be followed when opening pull requests and contribu
 ```@contents
 Pages = [
     "man/installation.md",
+    "man/definitions.md",
+    "man/reports.md",
+    "man/examples.md",
     "man/troubleshooting.md",
     "developers/contributing.md",
     "developers/style-guide.md",
@@ -74,11 +91,12 @@ Depth = 3
 ## Library outline
 
 ```@contents
-Pages = ["man/reports.md", "man/traces.md", "man/analysis.md"]
+Pages = ["lib/public.md", "lib/analysis.md", "lib/reports.md", "lib/internals/rows.md"]
+Depth = 2
 ```
 
 ### [Index](@id main-index)
 
 ```@index
-Pages = ["man/reports.md", "man/traces.md", "man/analysis.md"]
+Pages = ["lib/public.md", "lib/analysis.md"]
 ```

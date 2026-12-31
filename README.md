@@ -55,15 +55,17 @@ gpuutilplot(report; bins=100)     # sampled GPU hardware counters
 gputimeutilplot(report; bins=100) # CUDA kernels
 ~~~
 
-The [report guide](docs/src/man/reports.md) explains the denominators,
-sample coverage and required tables. It also maps NVIDIA's report, recipe
-and diagnostic names to Julia functions for CUDA, NVTX, MPI, NCCL, system
-events, graphics, networking and storage. Native `.nsys-rep` and `.qdrep`
-captures require a separate export.
+See the [report guide](docs/src/man/reports.md) for the required tables
+and the [examples](docs/src/man/examples.md) for the different measures
+of CPU and GPU activity. The [NVIDIA reference](docs/src/lib/reports.md)
+maps report, recipe and diagnostic names to Julia functions.
+Native `.nsys-rep` and `.qdrep` captures require a separate export.
 
 ## Installation
 
-The package can be installed with the Julia package manager.
+See the [installation guide](docs/src/man/installation.md) for the
+development version and optional dependencies. If your registry contains
+NsightSystems, you can install it by name.
 From [the Julia REPL](https://docs.julialang.org/en/v1/stdlib/REPL/), type `]` to enter
 the [Pkg mode](https://docs.julialang.org/en/v1/stdlib/REPL/#Pkg-mode) and run:
 

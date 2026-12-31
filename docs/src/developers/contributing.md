@@ -61,6 +61,12 @@ before posting. You can also find a copy of that info
     first. Someone will either help you fix the problem or let you know the
     most appropriate place to open a bug report.
 
+When reporting a problem with an export, include the Nsight Systems
+version, the Julia version, and the relevant table and column names.
+If possible, reproduce the problem with a named tuple of tables like the
+one in [Analyzing reports](@ref). Check for sensitive paths, process names,
+and application data before sharing any trace.
+
 ## Contribute code to NsightSystems
 
 Finally, you can also contribute code to NsightSystems!
@@ -199,7 +205,11 @@ julia> using Pkg
 julia> Pkg.activate(".")
   Activating new project at `~/.julia/dev/NsightSystems/docs`
 
-julia> include("src/make.jl")
+julia> Pkg.develop(path="..")
+
+julia> Pkg.instantiate()
+
+julia> include("make.jl")
 ```
 
 After a while, a folder `PKGROOT/docs/build` will appear. Open

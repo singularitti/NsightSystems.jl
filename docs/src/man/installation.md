@@ -64,62 +64,26 @@ instead.
 
 ### Which version should I pick?
 
-You can install the current stable release or the long-term support (LTS) release.
-
-- The current stable release is the latest release of Julia. It has access to
-  newer features, and is likely faster.
-- The long-term support release is an older version of Julia that has
-  continued to receive bug and security fixes. However, it may not have the
-  latest features or performance improvements.
-
-Most users should install the 'Current stable release' and update their Julia version
-whenever a new version is released. Note that any code you write on one version of the
-current stable release will continue to work on all subsequent releases.
-
-Users in restricted software environments, where enterprise IT controls software
-installations, may benefit from installing the long-term support release to reduce the
-frequency of updates.
-
-Versions above `v1.3`, especially the latest stable ones, are strongly recommended.
-This package is highly unlikely to work on `v1.0` and earlier versions.
-Since the Julia team has set `v1.6` as the LTS release,
-we will gradually drop support for versions below `v1.6`.
-
-Julia and Julia packages support multiple operating systems and CPU architectures; check
-[this table](https://julialang.org/downloads/#supported_platforms) to see if it can be
-installed on your machine. For Mac computers with M-series processors, this package and its
-dependencies may not work. Please install the Intel-compatible version of Julia (for macOS
-x86-64) if any platform-related error occurs.
+Use Julia 1.9 or later to read SQLite files or to load formatted traces
+as DataFrames. These features use Julia package extensions. With Julia
+1.6.7 through 1.8 you can still analyze tables supplied directly to
+NsightSystems.
 
 ## Install the package
 
-The following installation steps are demonstrated using macOS as the standard platform:
+Start Julia in your project directory with `julia --project=.`.
+If you already have a local checkout of NsightSystems, start Julia in
+the repository root and run
 
-1. Open the Terminal app, and type `julia` to start an interactive session (known as the
-   [REPL](https://docs.julialang.org/en/v1/stdlib/REPL/)).
+```julia
+using Pkg
+Pkg.instantiate()
+using NsightSystems
+```
 
-2. Run the following commands and wait for them to finish:
-
-   ```julia-repl
-   julia> using Pkg
-
-   julia> Pkg.update()
-
-   julia> Pkg.add("NsightSystems")
-   ```
-
-3. Run
-
-   ```julia-repl
-   julia> using NsightSystems
-   ```
-
-   and have fun!
-
-4. Please keep the Julia session active while using it. Restarting the session may take some time.
-
-If you want to install the latest in-development (probably buggy)
-version of NsightSystems, type
+To install the development version from GitHub, run the following in
+the Julia REPL. This also works when NsightSystems is absent from your
+registry.
 
 ```@repl
 using Pkg
@@ -127,7 +91,32 @@ Pkg.update()
 pkg"add https://github.com/singularitti/NsightSystems.jl"
 ```
 
-in the second step above.
+## Optional packages
+
+Press `]` in the Julia REPL to enter the package manager. For example,
+to open SQLite exports and plot the results, run
+
+```julia-repl
+pkg> add SQLite Plots
+```
+
+Press Backspace to return to the Julia REPL and load the packages.
+
+```julia
+using NsightSystems, SQLite, Plots
+```
+
+| Package | When to use it |
+| --- | --- |
+| SQLite.jl | Read an existing SQLite export with [`Report`](@ref) or [`open_report`](@ref). |
+| CSV.jl | Read a formatted CSV table with `CSV.File`. |
+| DataFrames.jl | Convert an analysis result to a `DataFrame`. |
+| Tables.jl | Access result columns and schemas with the Tables.jl interface. |
+| Unitful.jl | Specify a time window or convert durations to another unit. |
+| Plots.jl | Display the RecipesBase plots and save figures. |
+
+The [Examples](@ref) use data defined in Julia. To use a capture of
+your own, see [Analyzing reports](@ref).
 
 ## Update the package
 
