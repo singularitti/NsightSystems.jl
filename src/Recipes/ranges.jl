@@ -1,6 +1,6 @@
-export nvtx_sum, osrt_sum
+export nvtx_summary, os_runtime_summary
 
-@kwdef struct NVTXSummary <: ReportRow
+@kwdef struct NvtxSummary <: ReportRow
     time_fraction::Float64
     total_time::IntegerNanosecond
     instances::Int
@@ -36,7 +36,7 @@ function _nvtx_domain(row)
     return (_int(thread) & ~ID_MASK, _int(domain))
 end
 
-struct NVTXRange
+struct NvtxRange
     start_ns::Int64
     end_ns::Union{Missing,Int64}
     domain::Union{Nothing,Tuple{Int64,Int64}}
@@ -45,17 +45,17 @@ struct NVTXRange
 end
 
 """
-    nvtx_sum(source)
+    nvtx_summary(source)
 
 Summarize NVTX push/pop and start/end ranges from the exported `NVTX_EVENTS`
 table. A range without an end is counted through the latest timestamp observed
 in that table. Each row groups a `domain:range` name and range style, and
 `time_fraction` is its share of the summed range durations, including overlaps.
 """
-function nvtx_sum(source)
+function nvtx_summary(source)
     strings = _strings(source)
     domains = Dict{Tuple{Int64,Int64},Tuple{Int64,String}}()
-    ranges = NVTXRange[]
+    ranges = NvtxRange[]
     last_time = typemin(Int64)
     for row in _table(source, :NVTX_EVENTS)
         start = _int_field(row, :start)
@@ -75,7 +75,7 @@ function nvtx_sum(source)
         elseif event_type in (59, 60, 70, 71)
             style = event_type in (59, 70) ? "PushPop" : "StartEnd"
             label = get(strings, _int_field(row, :textId), _field(row, :text, ""))
-            push!(ranges, NVTXRange(start, stop, _nvtx_domain(row), label, style))
+            push!(ranges, NvtxRange(start, stop, _nvtx_domain(row), label, style))
         end
     end
 
@@ -90,22 +90,22 @@ function nvtx_sum(source)
         push!(get!(Vector{Int64}, groups, (operation, range.style)), duration)
         overall += duration
     end
-    result = NVTXSummary[
-        NVTXSummary(; _time_stats(durations, overall)..., operation, style) for
+    result = NvtxSummary[
+        NvtxSummary(; _time_stats(durations, overall)..., operation, style) for
         ((operation, style), durations) in groups
     ]
     return sort!(result; by=row -> (-row.total_time, row.operation, row.style))
 end
 
 """
-    osrt_sum(source)
+    os_runtime_summary(source)
 
 Summarize completed OS runtime API calls (event class 27) from the exported
 `OSRT_API` table, grouping by the original `name_id`. Function names are
 resolved through `StringIds` when available. The time fraction is relative
 to the sum of all included call durations.
 """
-function osrt_sum(source)
+function os_runtime_summary(source)
     strings = _strings(source)
     groups = Dict{Union{Missing,Int64},Vector{Int64}}()
     overall = Int64(0)

@@ -1,19 +1,18 @@
 export Summary, load_summary, is_time_consistent, check_total_time, get_total_time
-export cuda_gpu_sum, cuda_gpu_kern_sum, cuda_gpu_kern_gb_sum, cuda_gpu_kern_hist
-export cuda_gpu_mem_time_sum, cuda_gpu_mem_size_sum, cuda_api_sum, cuda_api_gpu_sum
+export gpu_summary, kernel_summary, kernel_grid_block_summary, kernel_histogram
+export memory_time_summary, memory_size_summary, api_summary, api_gpu_summary
 
-const BYTE_SCALES = Dict(
-    "" => 1,
-    "B" => 1,
-    "kB" => 1e3,
-    "KB" => 1e3,
-    "MB" => 1e6,
-    "GB" => 1e9,
-    "TB" => 1e12,
-    "KiB" => 1024,
-    "MiB" => 1024^2,
-    "GiB" => 1024.0^3,
-    "TiB" => 1024.0^4,
+const BYTE_SCALES = (
+    B=1.0,
+    kB=1e3,
+    KB=1e3,
+    MB=1e6,
+    GB=1e9,
+    TB=1e12,
+    KiB=1024.0,
+    MiB=1024.0^2,
+    GiB=1024.0^3,
+    TiB=1024.0^4,
 )
 
 "Timing statistics for a group of CUDA operations."
@@ -40,7 +39,7 @@ const BYTE_SCALES = Dict(
     operation::String
 end
 
-struct CUDAGroup
+struct CudaGroup
     category::Category
     operation::String
     name_id::Union{Int64,Missing}
@@ -163,7 +162,7 @@ function get_total_time(summary, categories)
 end
 
 function _summarize(gpu, api, filter_category=nothing)
-    groups = Dict{CUDAGroup,Vector{Float64}}()
+    groups = Dict{CudaGroup,Vector{Float64}}()
     overall = 0.0
     for (events, is_api) in ((gpu, false), (api, true))
         for event in events
@@ -172,7 +171,7 @@ function _summarize(gpu, api, filter_category=nothing)
             duration = ustrip(ns, event.duration)
             # Only the API report distinguishes versions with the same displayed name.
             id = filter_category === CUDA_API ? event.name_id : missing
-            key = CUDAGroup(category, event.operation, id)
+            key = CudaGroup(category, event.operation, id)
             push!(get!(Vector{Float64}, groups, key), duration)
             overall += duration
         end
@@ -186,49 +185,49 @@ function _summarize(gpu, api, filter_category=nothing)
 end
 
 """
-    cuda_gpu_sum(trace)
+    gpu_summary(trace)
 
 Summarize GPU time by operation. Concurrent operations contribute their full durations.
 """
-cuda_gpu_sum(trace) = _summarize(_report_rows(trace), ())
+gpu_summary(trace) = _summarize(_report_rows(trace), ())
 
 """
-    cuda_gpu_kern_sum(trace)
+    kernel_summary(trace)
 
 Summarize kernels only, with fractions relative to the sum of kernel durations.
 """
-cuda_gpu_kern_sum(trace) = _summarize(_report_rows(trace), (), CUDA_KERNEL)
+kernel_summary(trace) = _summarize(_report_rows(trace), (), CUDA_KERNEL)
 
 """
-    cuda_gpu_mem_time_sum(trace)
+    memory_time_summary(trace)
 
 Summarize copies and sets, with fractions relative to total memory operation time.
 """
-cuda_gpu_mem_time_sum(trace) = _summarize(_report_rows(trace), (), MEMORY_OPER)
+memory_time_summary(trace) = _summarize(_report_rows(trace), (), MEMORY_OPER)
 
 """
-    cuda_api_sum(api)
+    api_summary(api)
 
 Summarize CUDA runtime calls by name ID, falling back to displayed names for formatted traces.
 """
-cuda_api_sum(api) = _summarize((), _report_rows(api), CUDA_API)
+api_summary(api) = _summarize((), _report_rows(api), CUDA_API)
 
 """
-    cuda_api_gpu_sum(api, gpu)
+    api_gpu_summary(api, gpu)
 
 Combine CUDA runtime calls and GPU operations with a shared time denominator.
 """
-cuda_api_gpu_sum(api, gpu) = _summarize(_report_rows(gpu), _report_rows(api))
+api_gpu_summary(api, gpu) = _summarize(_report_rows(gpu), _report_rows(api))
 
 _grid(e) = (e.grid_x, e.grid_y, e.grid_z)
 _block(e) = (e.block_x, e.block_y, e.block_z)
 
 """
-    cuda_gpu_kern_gb_sum(trace)
+    kernel_grid_block_summary(trace)
 
 Group kernel times in nanoseconds by name, grid dimensions and block dimensions.
 """
-function cuda_gpu_kern_gb_sum(trace)
+function kernel_grid_block_summary(trace)
     groups = Dict{KernelConfiguration,Vector{Float64}}()
     overall = 0.0
     for event in _report_rows(trace)
@@ -250,11 +249,11 @@ function cuda_gpu_kern_gb_sum(trace)
 end
 
 """
-    cuda_gpu_kern_hist(trace)
+    kernel_histogram(trace)
 
 Return positive kernel durations in nanoseconds for histogramming, one row per observed kernel.
 """
-function cuda_gpu_kern_hist(trace)
+function kernel_histogram(trace)
     return KernelDuration[
         KernelDuration(e.operation, e.duration, e.device) for
         e in _report_rows(trace) if _category(e) == CUDA_KERNEL && e.duration > 0ns
@@ -262,18 +261,19 @@ function cuda_gpu_kern_hist(trace)
 end
 
 """
-    cuda_gpu_mem_size_sum(trace)
+    memory_size_summary(trace)
 
 Summarize the sizes of memory operations in bytes. SI and binary prefixes
 are supported. Use raw exported tables for exact, unrounded input sizes.
 """
-function cuda_gpu_mem_size_sum(trace)
+function memory_size_summary(trace)
     groups = Dict{String,Vector{Float64}}()
     for event in _report_rows(trace)
         _category(event) == MEMORY_OPER || continue
         number, unit = _measurement(_required(event.bytes, "Bytes"), "B")
-        haskey(BYTE_SCALES, unit) || throw(ArgumentError("unknown byte unit '$unit'"))
-        bytes = number * BYTE_SCALES[unit]
+        scale = get(BYTE_SCALES, Symbol(unit), nothing)
+        isnothing(scale) && throw(ArgumentError("unknown byte unit '$unit'"))
+        bytes = number * scale
         isfinite(bytes) && bytes >= 0 || throw(ArgumentError("invalid number of bytes"))
         push!(get!(Vector{Float64}, groups, event.operation), bytes)
     end

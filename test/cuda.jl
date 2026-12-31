@@ -17,11 +17,11 @@
     @test ismissing(trace[1].global_pid)
     @test ismissing(trace[1].green_context)
     @test trace[3].bytes == "8 KiB"
-    @test only(cuda_gpu_mem_size_sum(trace)).total_bytes == 8192
-    @test length(cuda_gpu_kern_gb_sum(trace)) == 2
-    @test getproperty.(cuda_gpu_kern_hist(trace), :duration) ≈ [1μs, 3μs]
+    @test only(memory_size_summary(trace)).total_bytes == 8192
+    @test length(kernel_grid_block_summary(trace)) == 2
+    @test getproperty.(kernel_histogram(trace), :duration) ≈ [1μs, 3μs]
 
-    summary = cuda_gpu_sum(trace)
+    summary = gpu_summary(trace)
     @test length(summary) == 2
     @test summary[1].operation == "vector<int, 4>"
     @test summary[1].instances == 2
@@ -33,18 +33,18 @@
     @test summary[1].std_dev ≈ sqrt(2) * μs
     @test summary[2].category == MEMORY_OPER
     @test summary[2].std_dev == 0ns
-    @test only(cuda_gpu_kern_sum(trace)).time_fraction == 1.0
-    @test only(cuda_gpu_mem_time_sum(trace)).time_fraction == 1.0
+    @test only(kernel_summary(trace)).time_fraction == 1.0
+    @test only(memory_time_summary(trace)).time_fraction == 1.0
     @test all(is_time_consistent, summary)
     @test all(check_total_time, summary)
     @test get_total_time(summary, CUDA_KERNEL) == 4μs
     @test get_total_time(summary, (CUDA_KERNEL, MEMORY_OPER)) == 6μs
     @test get_total_time(summary, CUDA_API) == 0ns
     @test get_total_time(Summary[], CUDA_KERNEL) == 0ns
-    @test isempty(cuda_gpu_sum(TraceEvent[]))
-    @test isempty(cuda_gpu_mem_size_sum(TraceEvent[]))
-    @test isempty(cuda_gpu_kern_gb_sum(TraceEvent[]))
-    @test isempty(cuda_gpu_kern_hist(TraceEvent[]))
+    @test isempty(gpu_summary(TraceEvent[]))
+    @test isempty(memory_size_summary(TraceEvent[]))
+    @test isempty(kernel_grid_block_summary(TraceEvent[]))
+    @test isempty(kernel_histogram(TraceEvent[]))
 
     formatted = load_summary([(
         Operation="example",
@@ -84,7 +84,7 @@
     normalized = load_trace([(Start_ms_=0.5, Duration_ns_=50, Reg_Trd=42, Name="k")])
     @test only(normalized).start_time == 0.5ms
     @test only(normalized).registers_per_thread == 42
-    zero = only(cuda_gpu_sum(load_trace([(Start=0, Duration=0, Name="k")])))
+    zero = only(gpu_summary(load_trace([(Start=0, Duration=0, Name="k")])))
     @test zero.time_fraction == 0
     @test check_total_time(zero)
     @test_throws ArgumentError load_trace([(Start=1, Duration=-1, Name="k")])
@@ -93,6 +93,24 @@
     @test_throws ArgumentError load_summary([(
         Time=1, Category="CUDA_KERNEL", Operation="k"
     )])
+end
+
+@testset "Formatted time and byte units" begin
+    for unit in ("us", "μs", "µs")
+        trace = load_trace([(Start="1 s", Duration="2 $unit", Name="kernel")])
+        @test only(trace).start_time == 1000ms
+        @test only(trace).duration == 2000ns
+    end
+
+    function memory_size(bytes)
+        trace = load_trace([(Start=0, Duration=1, Name="copy", Bytes=bytes)])
+        return only(memory_size_summary(trace)).total_bytes
+    end
+    @test memory_size(2) == memory_size("2 B") == 2
+    @test memory_size("2 kB") == memory_size("2 KB") == 2000
+    @test memory_size("2 MB") == 2_000_000
+    @test memory_size("2 MiB") == 2_097_152
+    @test_throws ArgumentError memory_size("2 bits")
 end
 
 @testset "CUPTI tables and process-aware launch correlation" begin
@@ -158,7 +176,7 @@ end
         ],
         CUPTI_ACTIVITY_KIND_MEMSET=[(; activity(80, 80, 1)..., bytes=20, memKind=2)],
     )
-    gpu = cuda_gpu_trace(source)
+    gpu = gpu_trace(source)
     @test length(gpu) == 8
     @test issorted(getproperty.(gpu, :start_time))
     @test first(gpu).operation == "[CUDA memcpy HtoD]"
@@ -169,25 +187,25 @@ end
     @test gpu[2].device == "GPU (0)"
     @test ismissing(gpu[2].green_context)
     @test ismissing(gpu[4].throughput)
-    @test cuda_gpu_trace(source; name=:base)[2].operation == "vec"
-    @test cuda_gpu_trace(source; name=:mangled)[2].operation == "vec<int>"
-    @test length(cuda_gpu_kern_hist(gpu)) == 4
-    @test only(cuda_gpu_kern_sum(gpu)).instances == 5
-    @test first(cuda_gpu_mem_size_sum(gpu)).total_bytes == 400
-    @test first(cuda_gpu_mem_size_sum(gpu)).median_bytes == 200
-    @test only(cuda_gpu_kern_gb_sum(gpu)).block[1] == 32
-    api = cuda_api_trace(source)
+    @test gpu_trace(source; name=:base)[2].operation == "vec"
+    @test gpu_trace(source; name=:mangled)[2].operation == "vec<int>"
+    @test length(kernel_histogram(gpu)) == 4
+    @test only(kernel_summary(gpu)).instances == 5
+    @test first(memory_size_summary(gpu)).total_bytes == 400
+    @test first(memory_size_summary(gpu)).median_bytes == 200
+    @test only(kernel_grid_block_summary(gpu)).block[1] == 32
+    api = api_trace(source)
     @test api[1].pid == 42
     @test api[1].tid == 7
     @test api[1].operation == "cudaLaunchKernel"
     @test api[1].thread_name == "main"
     @test api[1].priority == 4
-    @test only(cuda_api_sum(api)).total_time ≈ 85ns
-    combined = cuda_api_gpu_sum(api, gpu)
+    @test only(api_summary(api)).total_time ≈ 85ns
+    combined = api_gpu_summary(api, gpu)
     @test length(combined) == 4
     @test sum(r.time_fraction for r in combined) ≈ 1.0
     @test get_total_time(combined, CUDA_API) ≈ 85ns
-    launches = cuda_kern_exec_trace(api, gpu)
+    launches = kernel_execution_trace(api, gpu)
     @test length(launches) == 4
     @test launches[1].global_pid == other
     @test ismissing(launches[1].queue_duration)
@@ -195,26 +213,60 @@ end
     @test launches[3].queue_duration == 0ns
     @test ismissing(launches[4].queue_start)
     @test launches[4].total_duration == 30ns
-    stats = cuda_kern_exec_sum(launches)
+    stats = kernel_execution_summary(launches)
     @test length(stats) == 2
     @test stats[1].total_time.count == 3
     @test stats[1].queue_time.count == 2
     @test stats[1].queue_time.average == 5ns
     @test ismissing(stats[2].queue_time.average)
 
+    @testset "Raw tables and report analyses" begin
+        report = Report(source)
+        @test report.tables === source
+        @test report.tables.CUPTI_ACTIVITY_KIND_KERNEL === source.CUPTI_ACTIVITY_KIND_KERNEL
+        @test first(report.tables.CUPTI_ACTIVITY_KIND_KERNEL).shortName == 1
+        @test !applicable(getindex, report, :CUPTI_ACTIVITY_KIND_KERNEL)
+        @test !hasproperty(report, :gpu_trace)
+        @test gpu_trace(report; name=:base)[2].operation == "vec"
+        @test isequal(gpu_trace(report), gpu)
+        @test isequal(api_trace(report), api)
+        for analyze in (
+            gpu_summary,
+            kernel_summary,
+            kernel_grid_block_summary,
+            kernel_histogram,
+            memory_time_summary,
+            memory_size_summary,
+        )
+            @test isequal(analyze(report), analyze(gpu))
+        end
+        @test isequal(api_summary(report), api_summary(api))
+        @test isequal(api_gpu_summary(report), combined)
+        @test isequal(kernel_execution_trace(report), launches)
+        @test isequal(kernel_execution_summary(report), stats)
+        @test isequal(
+            gpu_time_utilization(report; bins=4), gpu_time_utilization(gpu; bins=4)
+        )
+        @test isequal(gpu_gaps(report; threshold=1ns), gpu_gaps(gpu; threshold=1ns))
+        @test_throws ArgumentError gpu_trace(Report((;)))
+        @test_throws ArgumentError api_summary(Report((;)))
+        @test_throws ArgumentError Report("capture.nsys-rep")
+        @test_throws ArgumentError Report("capture.qdrep")
+    end
+
     formatted = load_api_trace([(
         Start=0, Duration=5, CorrID=7, Pid=42, Tid=7, Name="call"
     )])
     single = [(Name="one", CorrId=7, Start=6, Duration=50)]
-    @test only(cuda_kern_exec_trace(formatted, load_trace(single; pid=42))).queue_duration ==
+    @test only(kernel_execution_trace(formatted, load_trace(single; pid=42))).queue_duration ==
         1ns
-    @test_throws ArgumentError cuda_kern_exec_trace(formatted, load_trace(single))
-    @test_throws ArgumentError cuda_gpu_trace(source; name=:unknown)
-    @test_throws ArgumentError cuda_gpu_trace((;))
-    @test_throws ArgumentError cuda_api_trace((;))
-    @test_throws ArgumentError open_report(cuda_gpu_trace, "capture.nsys-rep")
-    @test_throws ArgumentError open_report(cuda_gpu_trace, "absent.sqlite")
-    @test_throws ArgumentError open_report(cuda_gpu_trace, @__FILE__)
+    @test_throws ArgumentError kernel_execution_trace(formatted, load_trace(single))
+    @test_throws ArgumentError gpu_trace(source; name=:unknown)
+    @test_throws ArgumentError gpu_trace((;))
+    @test_throws ArgumentError api_trace((;))
+    @test_throws ArgumentError open_report(gpu_trace, "capture.nsys-rep")
+    @test_throws ArgumentError open_report(gpu_trace, "absent.sqlite")
+    @test_throws ArgumentError open_report(gpu_trace, @__FILE__)
 end
 
 @testset "API identity and typed export IDs" begin
@@ -226,11 +278,11 @@ end
         ],
         "CUPTI_ACTIVITY_KIND_KERNEL" => [(; start="1", :end => "3", shortName="2")],
     )
-    api = cuda_api_trace(source)
+    api = api_trace(source)
     @test ismissing(first(api).pid)
-    @test getproperty.(cuda_api_sum(api), :operation) == ["cudaFoo", "cudaFoo"]
-    @test only(cuda_api_gpu_sum(api, TraceEvent[])).instances == 2
-    @test only(cuda_gpu_trace(source)).operation == "cudaFoo_v1235"
+    @test getproperty.(api_summary(api), :operation) == ["cudaFoo", "cudaFoo"]
+    @test only(api_gpu_summary(api, TraceEvent[])).instances == 2
+    @test only(gpu_trace(source)).operation == "cudaFoo_v1235"
     formatted = load_api_trace((;
         Symbol("Start (us)") => [0.0],
         Symbol("Duration (ns)") => [1000],
@@ -248,24 +300,24 @@ end
 
 @testset "Tabular schemas survive empty results" begin
     gpu = TraceEvent[]
-    api = APIEvent[]
-    launches = cuda_kern_exec_trace(api, gpu)
+    api = ApiEvent[]
+    launches = kernel_execution_trace(api, gpu)
     for result in (
         gpu,
         api,
         launches,
-        cuda_kern_exec_sum(launches),
-        cuda_gpu_sum(gpu),
-        cuda_gpu_kern_gb_sum(gpu),
-        cuda_gpu_mem_size_sum(gpu),
-        cuda_gpu_kern_hist(gpu),
-        cuda_gpu_time_util_map(gpu),
+        kernel_execution_summary(launches),
+        gpu_summary(gpu),
+        kernel_grid_block_summary(gpu),
+        memory_size_summary(gpu),
+        kernel_histogram(gpu),
+        gpu_time_utilization(gpu),
         gpu_gaps(gpu),
-        nvtx_sum((NVTX_EVENTS=NamedTuple[],)),
-        osrt_sum((OSRT_API=NamedTuple[],)),
+        nvtx_summary((NVTX_EVENTS=NamedTuple[],)),
+        os_runtime_summary((OSRT_API=NamedTuple[],)),
         mpi_event_trace((;)),
-        mpi_event_sum((;)),
-        mpi_msg_size_sum((;)),
+        mpi_event_summary((;)),
+        mpi_message_size_summary((;)),
     )
         @test Tables.istable(result)
         @test Tables.schema(result) !== nothing

@@ -138,6 +138,7 @@ function _timeline_data(trace, window, width, show_hover)
 end
 
 """
+    gputimeline(report; window=nothing, kwargs...)
     gputimeline(trace; window=nothing, kwargs...)
     gputimeline!(plot, trace; window=nothing, kwargs...)
 
@@ -149,7 +150,8 @@ are excluded. Pass standard plot attributes such as `size` and `title` as keywor
 @userplot GPUTimeline
 
 @recipe function f(plot::GPUTimeline)
-    trace = only(plot.args)
+    source = only(plot.args)
+    trace = source isa Report ? gpu_trace(source) : source
     window = pop!(plotattributes, :window, nothing)
     width = pop!(plotattributes, :timeline_width, 1000)
     show_hover =
@@ -176,7 +178,7 @@ are excluded. Pass standard plot attributes such as `size` and `title` as keywor
         end
     else
         legend --> :outertop
-        legend_columns --> 2
+        legend_columns --> (isempty(bars.kernel.x) || isempty(bars.memory.x) ? 1 : 2)
         annotations --> labels
         for (data, name, color) in
             ((bars.kernel, "Kernel", :royalblue), (bars.memory, "Memory", :teal))

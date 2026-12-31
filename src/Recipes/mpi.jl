@@ -1,4 +1,4 @@
-export mpi_event_trace, mpi_event_sum, mpi_msg_size_sum
+export mpi_event_trace, mpi_event_summary, mpi_message_size_summary
 
 const MPI_EVENT_TABLES = (
     (:MPI_P2P_EVENTS, "p2p"),
@@ -7,9 +7,9 @@ const MPI_EVENT_TABLES = (
     (:MPI_COLLECTIVES_EVENTS, "collectives"),
 )
 
-const MPIGroup = Tuple{String,Union{Missing,Int64}}
+const MpiGroup = Tuple{String,Union{Missing,Int64}}
 
-@kwdef struct MPIEvent <: ReportRow
+@kwdef struct MpiEvent <: ReportRow
     source::String
     operation::Union{Missing,String}
     name_id::Union{Missing,Int64}
@@ -28,7 +28,7 @@ const MPIGroup = Tuple{String,Union{Missing,Int64}}
     collective_recv_bytes::Union{Missing,Int64} = missing
 end
 
-@kwdef struct MPIEventSummary <: ReportRow
+@kwdef struct MpiEventSummary <: ReportRow
     time_fraction::Float64
     total_time::IntegerNanosecond
     instances::Int
@@ -42,7 +42,7 @@ end
     name_id::Union{Missing,Int64}
 end
 
-@kwdef struct MPIMessageSummary <: ReportRow
+@kwdef struct MpiMessageSummary <: ReportRow
     total_bytes::Int64
     instances::Int
     average_bytes::Float64
@@ -82,7 +82,7 @@ function mpi_event_trace(source)
         (ismissing(thread) || ismissing(rank)) && continue
         ranks[thread] = rank
     end
-    events = MPIEvent[]
+    events = MpiEvent[]
     for (table, kind) in MPI_EVENT_TABLES
         p2p = kind == "p2p"
         collective = kind == "collectives"
@@ -92,7 +92,7 @@ function mpi_event_trace(source)
             thread = _int_field(row, :globalTid)
             push!(
                 events,
-                MPIEvent(;
+                MpiEvent(;
                     source=kind,
                     operation=get(strings, name_id, missing),
                     name_id,
@@ -121,14 +121,14 @@ function mpi_event_trace(source)
 end
 
 """
-    mpi_event_sum(source)
+    mpi_event_summary(source)
 
 Summarize completed MPI events by source and original name ID. Each time
 fraction is relative to the sum of all included event durations.
 """
-function mpi_event_sum(source)
+function mpi_event_summary(source)
     strings = _strings(source)
-    groups = Dict{MPIGroup,Vector{Int64}}()
+    groups = Dict{MpiGroup,Vector{Int64}}()
     overall = 0
     for (table, kind) in MPI_EVENT_TABLES
         for row in _table(source, table; optional=true)
@@ -139,8 +139,8 @@ function mpi_event_sum(source)
             overall += duration
         end
     end
-    result = MPIEventSummary[
-        MPIEventSummary(;
+    result = MpiEventSummary[
+        MpiEventSummary(;
             _time_stats(times, overall)...,
             source=kind,
             operation=get(strings, name_id, missing),
@@ -151,15 +151,15 @@ function mpi_event_sum(source)
 end
 
 """
-    mpi_msg_size_sum(source)
+    mpi_message_size_summary(source)
 
 Summarize MPI message sizes in bytes. Point-to-point sizes use source `p2p`.
 The send and receive sizes for collective calls use sources `coll_send` and
 `coll_recv`. Omit missing sizes and retain zero-byte messages.
 """
-function mpi_msg_size_sum(source)
+function mpi_message_size_summary(source)
     strings = _strings(source)
-    groups = Dict{MPIGroup,Vector{Int64}}()
+    groups = Dict{MpiGroup,Vector{Int64}}()
     for (table, columns) in (
         (:MPI_P2P_EVENTS, ((:size, "p2p"),)),
         (:MPI_COLLECTIVES_EVENTS, ((:size, "coll_send"), (:recvSize, "coll_recv"))),
@@ -174,8 +174,8 @@ function mpi_msg_size_sum(source)
             end
         end
     end
-    result = MPIMessageSummary[
-        MPIMessageSummary(;
+    result = MpiMessageSummary[
+        MpiMessageSummary(;
             _size_stats(sizes)...,
             source=kind,
             operation=get(strings, name_id, missing),

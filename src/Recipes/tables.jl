@@ -1,4 +1,4 @@
-export open_report, cuda_gpu_trace, cuda_api_trace, load_api_trace, APIEvent
+export open_report, gpu_trace, api_trace, load_api_trace, ApiEvent
 
 const GPU_TABLES = (
     :CUPTI_ACTIVITY_KIND_KERNEL, :CUPTI_ACTIVITY_KIND_MEMCPY, :CUPTI_ACTIVITY_KIND_MEMSET
@@ -92,14 +92,15 @@ function _export_timing(row)
 end
 
 """
-    cuda_gpu_trace(source; name=:demangled)
+    gpu_trace(source; name=:demangled)
 
 Build a chronological GPU trace from the available CUPTI kernel, memcpy and
-memset tables. Supply a named tuple or dictionary of Tables.jl sources keyed by
-export table name, or a SQLite connection inside `open_report`. Kernel names may
-be `:demangled`, `:base` or `:mangled`, with fallback to available names.
+memset tables. Supply a [`Report`](@ref), a named tuple or dictionary of tables
+keyed by export table name, or a SQLite connection inside [`open_report`](@ref).
+Kernel names may be `:demangled`, `:base` or `:mangled`, with fallback to
+available names.
 """
-function cuda_gpu_trace(source; name=:demangled)
+function gpu_trace(source; name=:demangled)
     name in keys(KERNEL_NAME_COLUMNS) ||
         throw(ArgumentError("name must be :demangled, :base or :mangled"))
     name_column = KERNEL_NAME_COLUMNS[name]
@@ -175,12 +176,12 @@ function _read_export_gpu_event(row, table, name_column, labels)
 end
 
 """
-    APIEvent
+    ApiEvent
 
 A CUDA runtime call with timing and identifiers for the calling process and thread.
-See [`cuda_api_trace`](@ref) and [`load_api_trace`](@ref) for supported inputs.
+See [`api_trace`](@ref) and [`load_api_trace`](@ref) for supported inputs.
 """
-@kwdef struct APIEvent <: ReportRow
+@kwdef struct ApiEvent <: ReportRow
     "Start time in Unitful nanoseconds"
     start_time::Nanosecond
     "Elapsed time in Unitful nanoseconds"
@@ -208,14 +209,14 @@ end
 _strip_api_version(name) = replace(name, r"_v\d{4}$" => "")
 
 """
-    cuda_api_trace(source)
+    api_trace(source)
 
 Build a chronological CUDA runtime trace from the `CUPTI_ACTIVITY_KIND_RUNTIME`
 and `StringIds` export tables, with optional thread metadata from `ThreadNames`.
-Accept a named tuple or dictionary of Tables.jl sources keyed by export table
-name, or a SQLite connection inside [`open_report`](@ref).
+Accept a [`Report`](@ref), a named tuple or dictionary of tables keyed by
+export table name, or a SQLite connection inside [`open_report`](@ref).
 """
-function cuda_api_trace(source)
+function api_trace(source)
     strings = _strings(source)
     threads = Dict{Int64,Tuple{Union{Missing,Int64},Union{Missing,String}}}()
     for row in _table(source, :ThreadNames; optional=true)
@@ -223,7 +224,7 @@ function cuda_api_trace(source)
             _int_field(row, :priority), _resolve_label(_field(row, :nameId), strings)
         )
     end
-    events = APIEvent[]
+    events = ApiEvent[]
     for row in _table(source, :CUPTI_ACTIVITY_KIND_RUNTIME)
         start_time, duration = _export_timing(row)
         thread = _int_field(row, :globalTid)
@@ -232,7 +233,7 @@ function cuda_api_trace(source)
         name = get(strings, name_id, _field(row, :name))
         push!(
             events,
-            APIEvent(;
+            ApiEvent(;
                 start_time,
                 duration,
                 operation=_strip_api_version(_required(name, "API name from StringIds")),
@@ -253,18 +254,18 @@ end
 """
     load_api_trace(table)
 
-Read a formatted `cuda_api_trace` report as `APIEvent` records. The table must
+Read a formatted `cuda_api_trace` report as `ApiEvent` records. The table must
 include Start, Duration and Name. Bare numeric times default to nanoseconds.
 Read process and thread IDs from Pid and Tid when available.
 """
-load_api_trace(table) = _load_rows(_read_api_event, APIEvent, table)
+load_api_trace(table) = _load_rows(_read_api_event, ApiEvent, table)
 
 function _read_api_event(row, columns)
     pid = _int_cell(row, columns, "pid")
     duration = _time(row, columns, "duration")
     duration >= 0ns || throw(ArgumentError("negative API duration"))
     name = _required(_cell(row, columns, "name"), "Name")
-    return APIEvent(;
+    return ApiEvent(;
         start_time=_time(row, columns, "start"),
         duration,
         operation=_strip_api_version(string(name)),

@@ -31,6 +31,7 @@ include("launches.jl")
 include("ranges.jl")
 include("mpi.jl")
 include("intervals.jl")
+include("report.jl")
 include("visualization.jl")
 include("show.jl")
 

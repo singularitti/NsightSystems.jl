@@ -15,20 +15,32 @@ This repository is created and maintained by
 ## Package features
 
 Analyze existing Nsight Systems exports in Julia without running `nsys`,
-loading NVIDIA's report extensions, or starting Python. Use a Tables.jl
-source for formatted reports or individual export tables. For an existing
-SQLite file, the optional SQLite.jl extension handles database access.
-The timeline uses RecipesBase.jl. Load Plots.jl to render it.
+loading NVIDIA's report extensions, or starting Python. To analyze a SQLite
+export on Julia 1.9 or later, load SQLite.jl. Load Plots.jl for the timeline.
+
+~~~julia
+using NsightSystems.Recipes
+using SQLite
+using Plots
+
+report = Report("capture.sqlite")
+propertynames(report.tables)
+starts = report.tables.CUPTI_ACTIVITY_KIND_KERNEL.start
+summary = gpu_summary(report)
+busy = gpu_time_utilization(report; bins=100)
+timeline = gputimeline(report)
+~~~
+
+The first access to a table loads and caches all its columns. Keep the file
+available and unchanged while using the report. You can also pass a named
+tuple of exported tables to `Report` or load a formatted trace directly.
 
 ~~~julia
 using NsightSystems.Recipes
 using CSV
-using Plots
 
 trace = load_trace(CSV.File("cuda_gpu_trace.csv"))
-summary = cuda_gpu_sum(trace)
-busy = cuda_gpu_time_util_map(trace; bins=100)
-timeline = gputimeline(trace)
+summary = gpu_summary(trace)
 ~~~
 
 The [report guide](docs/src/man/reports.md) covers CUDA kernels, memory

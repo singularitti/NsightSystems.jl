@@ -32,6 +32,7 @@ _timeline_series(trace; kwargs...) =
     @test attributes[:xlims] == (0, 28)
     @test !haskey(attributes, :window)
     @test attributes[:seriestype] == :shape
+    @test attributes[:legend_columns] == 2
     @test attributes[:label] == "Kernel"
     @test memory.plotattributes[:label] == "Memory"
     @test attributes[:seriescolor] != memory.plotattributes[:seriescolor]
@@ -83,4 +84,13 @@ _timeline_series(trace; kwargs...) =
     @test all(occursin("PID 5", label) for label in ticks)
     @test length(bars.kernel.hover) == 3
     @test startswith.(bars.kernel.hover, ["first", "second", "third"]) == fill(true, 3)
+
+    report = Report((;
+        StringIds=[(id=1, value="first")],
+        CUPTI_ACTIVITY_KIND_KERNEL=[(; start=5, :end => 15, shortName=1)],
+    ))
+    plotted = only(_timeline_series(report))
+    @test plotted.args == only(_timeline_series(gpu_trace(report))).args
+    @test plotted.plotattributes[:legend_columns] == 1
+    @test plotted.plotattributes[:xlims] == (0, 10)
 end

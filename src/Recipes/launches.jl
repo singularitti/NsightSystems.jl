@@ -1,4 +1,4 @@
-export cuda_kern_exec_trace, cuda_kern_exec_sum
+export kernel_execution_trace, kernel_execution_summary
 
 """
 A CUDA runtime call matched to a kernel launch. Times are in nanoseconds.
@@ -81,11 +81,11 @@ queued, the queue count is zero and its timing statistics are missing.
 end
 
 """
-    cuda_kern_exec_trace(api, gpu)
+    kernel_execution_trace(api, gpu)
 
 Join CUDA runtime calls to kernel launches by packed process and correlation
-IDs. Accept Tables.jl sources with the columns of [`cuda_api_trace`](@ref) and
-[`cuda_gpu_trace`](@ref), respectively. Return matches ordered by API start time,
+IDs. Accept Tables.jl sources with the columns of [`api_trace`](@ref) and
+[`gpu_trace`](@ref), respectively. Return matches ordered by API start time,
 then by kernel start time.
 
 A kernel that starts before the API returns has no separate queue interval, so
@@ -93,7 +93,7 @@ both queue fields are `missing`. The total duration runs from the start of the
 API call to the later of the API return and kernel completion. Use
 `load_trace(table; pid=...)` for a single-process GPU report without IDs.
 """
-function cuda_kern_exec_trace(api, gpu)
+function kernel_execution_trace(api, gpu)
     calls = Dict{Tuple{Int64,Int64},Vector{LaunchCall}}()
     for call in _report_rows(api)
         ismissing(call.correlation_id) && continue
@@ -168,15 +168,15 @@ function _launch_stats(events, field, ::Type{T}=Nanosecond) where {T}
 end
 
 """
-    cuda_kern_exec_sum(launches)
+    kernel_execution_summary(launches)
 
-Summarize a Tables.jl source with the columns of [`cuda_kern_exec_trace`](@ref)
+Summarize a Tables.jl source with the columns of [`kernel_execution_trace`](@ref)
 by process, thread, device, API and kernel. Return one row per group, ordered
 by descending average total duration. Each of `total_time`, `api_time`,
 `queue_time` and `kernel_time` has its own count and timing statistics.
 Missing queue intervals are excluded.
 """
-function cuda_kern_exec_sum(launches)
+function kernel_execution_summary(launches)
     groups = Dict{LaunchGroup,Vector{LaunchTimes}}()
     for launch in _report_rows(launches)
         key = LaunchGroup(

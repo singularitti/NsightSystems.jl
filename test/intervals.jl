@@ -20,7 +20,7 @@
     ])
     starts = getproperty.(trace, :start_time)
 
-    ordinary = cuda_gpu_time_util_map(trace; bins=2)
+    ordinary = gpu_time_utilization(trace; bins=2)
     @test isequal(getproperty.(ordinary, :global_pid), [1, 1, 1, 1, 2, 2, missing, missing])
     @test getproperty.(ordinary, :device) ==
         repeat(["GPU 0", "GPU 1", "GPU 0", "GPU 0"]; inner=2)
@@ -29,11 +29,11 @@
     @test getproperty.(ordinary, :busy_time) ≈ [9ns, 4ns, 2ns, 0ns, 2ns, 2ns, 2ns, 0ns]
     @test getproperty.(ordinary, :utilization) ≈ [0.9, 0.4, 0.2, 0.0, 0.2, 0.2, 0.2, 0.0]
 
-    cumulative = cuda_gpu_time_util_map(trace; bins=2, cumulative=true)
+    cumulative = gpu_time_utilization(trace; bins=2, cumulative=true)
     @test cumulative[1].busy_time ≈ 16ns
     @test cumulative[1].utilization ≈ 1.6
     @test cumulative[2].busy_time ≈ 4ns
-    clipped = cuda_gpu_time_util_map(trace; bins=2, window=(4ns, 16ns))
+    clipped = gpu_time_utilization(trace; bins=2, window=(4ns, 16ns))
     @test getproperty.(clipped[1:2], :start_time) ≈ [4ns, 10ns]
     @test getproperty.(clipped[1:2], :busy_time) ≈ [5ns, 1ns]
 
@@ -47,9 +47,9 @@
     @test isempty(gpu_gaps(trace; threshold=4ns))
     @test getproperty.(trace, :start_time) == starts
 
-    @test isempty(cuda_gpu_time_util_map(trace[1:0]; bins=2))
+    @test isempty(gpu_time_utilization(trace[1:0]; bins=2))
     @test isempty(gpu_gaps(trace[1:0]))
-    @test_throws ArgumentError cuda_gpu_time_util_map(trace; bins=0)
-    @test_throws ArgumentError cuda_gpu_time_util_map(trace; window=(2ns, 1ns))
+    @test_throws ArgumentError gpu_time_utilization(trace; bins=0)
+    @test_throws ArgumentError gpu_time_utilization(trace; window=(2ns, 1ns))
     @test_throws ArgumentError gpu_gaps(trace; threshold=-1ns)
 end

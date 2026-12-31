@@ -51,7 +51,7 @@
     @test ismissing(trace[end].operation)
     @test ismissing(trace[end].rank)
 
-    timings = mpi_event_sum(source)
+    timings = mpi_event_summary(source)
     @test [(r.source, r.operation, r.name_id, r.instances) for r in timings] == [
         ("p2p", "MPI_Send", 1, 2),
         ("collectives", "MPI_Bcast", 2, 2),
@@ -61,7 +61,12 @@
     @test [r.total_time for r in timings] ≈ [30ns, 15ns, 5ns, 4ns]
     @test timings[1].time_fraction ≈ 30 / 54
 
-    sizes = mpi_msg_size_sum(source)
+    sizes = mpi_message_size_summary(source)
+    report = Report(source)
+    @test report.tables.MPI_P2P_EVENTS.size === source.MPI_P2P_EVENTS.size
+    @test isequal(mpi_event_trace(report), trace)
+    @test isequal(mpi_event_summary(report), timings)
+    @test isequal(mpi_message_size_summary(report), sizes)
     @test [(r.source, r.name_id, r.total_bytes, r.instances) for r in sizes] == [
         ("p2p", 1, 128, 2),
         ("coll_send", 2, 64, 1),
@@ -77,9 +82,9 @@
     )
     @test ismissing(only(mpi_event_trace(partial)).operation)
     @test ismissing(only(mpi_event_trace(partial)).rank)
-    @test only(mpi_event_sum(partial)).time_fraction == 1.0
-    @test only(mpi_msg_size_sum(partial)).source == "coll_recv"
+    @test only(mpi_event_summary(partial)).time_fraction == 1.0
+    @test only(mpi_message_size_summary(partial)).source == "coll_recv"
     @test isempty(mpi_event_trace((;)))
-    @test isempty(mpi_event_sum((;)))
-    @test isempty(mpi_msg_size_sum((;)))
+    @test isempty(mpi_event_summary((;)))
+    @test isempty(mpi_message_size_summary((;)))
 end

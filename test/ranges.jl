@@ -25,7 +25,7 @@
             nvtx_event(34, 50, missing, pid1 + 3; text="marker"),
         ],
     )
-    ranges = nvtx_sum(source)
+    ranges = nvtx_summary(source)
     @test [(r.operation, r.style, r.instances) for r in ranges] == [
         ("training:step", "PushPop", 2),
         ("training:step", "StartEnd", 1),
@@ -35,9 +35,9 @@
     @test [r.total_time for r in ranges] ≈ [35ns, 20ns, 5ns, 5ns]
     @test ranges[1].time_fraction ≈ 35 / 65
     @test ranges[1].median_time ≈ 17.5ns
-    inline = nvtx_sum((; NVTX_EVENTS=[nvtx_event(60, 0, 5, pid1; text="inline")]))
+    inline = nvtx_summary((; NVTX_EVENTS=[nvtx_event(60, 0, 5, pid1; text="inline")]))
     @test only(inline).operation == ":inline"
-    open_only = nvtx_sum((;
+    open_only = nvtx_summary((;
         NVTX_EVENTS=[
             nvtx_event(60, 1, missing, pid1; text="open"),
             nvtx_event(34, 8, missing, pid1; text="last marker"),
@@ -45,7 +45,7 @@
     ))
     @test only(open_only).total_time ≈ 7ns
 
-    osrt = osrt_sum((
+    osrt = os_runtime_summary((
         StringIds=[(id=1, value="read"), (id=2, value="read"), (id=3, value="write")],
         OSRT_API=(;
             eventClass=[27, 27, 27, 1, 27],

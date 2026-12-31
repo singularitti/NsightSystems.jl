@@ -12,8 +12,8 @@ using DataFrames: DataFrame
         ];
         pid=4,
     )
-    launches = cuda_kern_exec_trace(api, gpu)
-    summaries = cuda_kern_exec_sum(launches)
+    launches = kernel_execution_trace(api, gpu)
+    summaries = kernel_execution_summary(launches)
     expected_launches = Tables.rowtable(launches)
     expected_summaries = Tables.rowtable(summaries)
     @test isequal(getproperty.(launches, :queue_duration), [2ns, missing])
@@ -29,25 +29,26 @@ using DataFrames: DataFrame
 
     @testset "$name" for (name, as_table) in representations
         @test isequal(
-            Tables.rowtable(cuda_kern_exec_trace(as_table(api), gpu)), expected_launches
+            Tables.rowtable(kernel_execution_trace(as_table(api), gpu)), expected_launches
         )
         @test isequal(
-            Tables.rowtable(cuda_kern_exec_trace(api, as_table(gpu))), expected_launches
+            Tables.rowtable(kernel_execution_trace(api, as_table(gpu))), expected_launches
         )
         @test isequal(
-            Tables.rowtable(cuda_kern_exec_trace(as_table(api), as_table(gpu))),
+            Tables.rowtable(kernel_execution_trace(as_table(api), as_table(gpu))),
             expected_launches,
         )
         @test isequal(
-            Tables.rowtable(cuda_kern_exec_sum(as_table(launches))), expected_summaries
+            Tables.rowtable(kernel_execution_summary(as_table(launches))),
+            expected_summaries,
         )
-        @test only(cuda_api_sum(as_table(api))).instances == 2
-        @test only(cuda_gpu_sum(as_table(gpu))).instances == 2
-        @test only(cuda_gpu_time_util_map(as_table(gpu); bins=1)).busy_time ≈ 6ns
+        @test only(api_summary(as_table(api))).instances == 2
+        @test only(gpu_summary(as_table(gpu))).instances == 2
+        @test only(gpu_time_utilization(as_table(gpu); bins=1)).busy_time ≈ 6ns
         @test only(gpu_gaps(as_table(gpu); threshold=0ns)).duration ≈ 3ns
 
-        empty_launches = cuda_kern_exec_trace(as_table(api[1:0]), as_table(gpu[1:0]))
-        empty_summaries = cuda_kern_exec_sum(as_table(empty_launches))
+        empty_launches = kernel_execution_trace(as_table(api[1:0]), as_table(gpu[1:0]))
+        empty_summaries = kernel_execution_summary(as_table(empty_launches))
         @test isempty(empty_launches)
         @test isempty(empty_summaries)
         @test Tables.schema(empty_launches) == Tables.schema(launches)

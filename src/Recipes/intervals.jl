@@ -1,16 +1,16 @@
-export cuda_gpu_time_util_map, gpu_gaps
+export gpu_time_utilization, gpu_gaps
 
-const GPUKey = Tuple{Union{Missing,Int64},String}
+const GpuKey = Tuple{Union{Missing,Int64},String}
 const TimeInterval = Tuple{Float64,Float64}
 
-struct GPUGap <: ReportRow
+struct GpuGap <: ReportRow
     global_pid::Union{Missing,Int64}
     device::String
     start_time::Nanosecond
     duration::Nanosecond
 end
 
-@kwdef struct GPUUtilization <: ReportRow
+@kwdef struct GpuUtilization <: ReportRow
     global_pid::Union{Missing,Int64}
     device::String
     start_time::Nanosecond
@@ -20,7 +20,7 @@ end
 end
 
 function _gpu_intervals(trace; kernels_only=false)
-    groups = Dict{GPUKey,Vector{TimeInterval}}()
+    groups = Dict{GpuKey,Vector{TimeInterval}}()
     first_start, last_stop = Inf, -Inf
     for event in _report_rows(trace)
         start = Float64(ustrip(ns, event.start_time))
@@ -62,7 +62,7 @@ function _merge_intervals!(intervals)
 end
 
 """
-    cuda_gpu_time_util_map(trace; bins=100, window=nothing, cumulative=false)
+    gpu_time_utilization(trace; bins=100, window=nothing, cumulative=false)
 
 Divide the trace extent into equal-width bins and report kernel busy time for
 each `(global_pid, device)` pair with recorded kernels. If supplied,
@@ -76,7 +76,7 @@ times are added and utilization can exceed 1. Each row reports `start_time`,
 together per device. A trace with no kernels yields an empty table, as does
 a default window with zero duration.
 """
-function cuda_gpu_time_util_map(trace; bins=100, window=nothing, cumulative=false)
+function gpu_time_utilization(trace; bins=100, window=nothing, cumulative=false)
     bins isa Integer && bins > 0 || throw(ArgumentError("bins must be a positive integer"))
     groups, start, stop = _gpu_intervals(trace; kernels_only=true)
     if window !== nothing
@@ -88,7 +88,7 @@ function cuda_gpu_time_util_map(trace; bins=100, window=nothing, cumulative=fals
             throw(ArgumentError("window must have a finite, positive duration"))
         end
     end
-    result = GPUUtilization[]
+    result = GpuUtilization[]
     (isempty(groups) || start >= stop) && return result
     span = stop - start
     isfinite(span) || throw(ArgumentError("trace must have a finite duration"))
@@ -115,7 +115,7 @@ function cuda_gpu_time_util_map(trace; bins=100, window=nothing, cumulative=fals
             active = cumulative ? busy[i] : min(busy[i], width)
             push!(
                 result,
-                GPUUtilization(;
+                GpuUtilization(;
                     global_pid,
                     device,
                     start_time=(start + edges[i]) * ns,
@@ -149,7 +149,7 @@ function gpu_gaps(trace; threshold=500ms)
         throw(ArgumentError("threshold must be finite and nonnegative"))
     end
     groups, _, _ = _gpu_intervals(trace)
-    result = GPUGap[]
+    result = GpuGap[]
     for (key, intervals) in groups
         global_pid, device = key
         _merge_intervals!(intervals)
@@ -157,7 +157,7 @@ function gpu_gaps(trace; threshold=500ms)
             stop = intervals[i - 1][2]
             gap = intervals[i][1] - stop
             if gap >= cutoff
-                push!(result, GPUGap(global_pid, device, stop * ns, gap * ns))
+                push!(result, GpuGap(global_pid, device, stop * ns, gap * ns))
             end
         end
     end

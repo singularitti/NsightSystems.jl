@@ -1,6 +1,5 @@
-const TIME_UNITS = Dict(
-    "s" => s, "ms" => ms, "us" => μs, "μs" => μs, "µs" => μs, "ns" => ns
-)
+# Julia normalizes the micro sign (µ) to Greek mu (μ) in identifiers only.
+const TIME_UNITS = (; s, ms, us=μs, μs, Symbol("µs") => μs, ns)
 
 # Nsight can put units in the column names or in individual cells. Recognize
 # the original CSV labels as well as CSV.jl's normalized Julia identifiers.
@@ -64,8 +63,9 @@ function _time(row, columns, name; default=missing)
         unit = haskey(columns, name) ? columns[name][2] : ""
         number, unit = _measurement(value, unit)
         isempty(unit) && (unit = "ns")
-        haskey(TIME_UNITS, unit) || throw(ArgumentError("unknown time unit '$unit'"))
-        time = uconvert(ns, number * TIME_UNITS[unit])
+        time_unit = get(TIME_UNITS, Symbol(unit), nothing)
+        isnothing(time_unit) && throw(ArgumentError("unknown time unit '$unit'"))
+        time = uconvert(ns, number * time_unit)
     end
     isfinite(time) || throw(ArgumentError("nonfinite time for '$name'"))
     return time

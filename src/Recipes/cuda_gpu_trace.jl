@@ -4,7 +4,7 @@ export TraceEvent, end_time, load_trace
     TraceEvent
 
 A CUDA GPU operation with timing, launch dimensions, and memory information.
-See [`cuda_gpu_trace`](@ref) and [`load_trace`](@ref) for supported inputs.
+See [`gpu_trace`](@ref) and [`load_trace`](@ref) for supported inputs.
 """
 @kwdef struct TraceEvent <: ReportRow
     "Start time in Unitful nanoseconds"
