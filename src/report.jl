@@ -1,5 +1,7 @@
 export Report
 
+function _report_tables end
+
 """
     Report(tables::NamedTuple)
     Report(path::AbstractString)
@@ -19,9 +21,6 @@ struct Report{T<:NamedTuple}
     "Raw tables keyed by the original Nsight Systems export names."
     tables::T
 end
-
-function _report_tables end
-
 function Report(path::AbstractString)
     filename = abspath(path)
     return open_report(filename) do db
@@ -30,23 +29,36 @@ function Report(path::AbstractString)
 end
 
 _table_names(report::Report) = _table_names(report.tables)
+
 _source_table(report::Report, key) = _source_table(report.tables, key)
 
 # A report contains raw data only. Trace-based methods also accept a trace
 # explicitly so callers can reuse it across several analyses.
 gpu_summary(report::Report) = gpu_summary(gpu_trace(report))
+
 kernel_summary(report::Report) = kernel_summary(gpu_trace(report))
+
 kernel_grid_block_summary(report::Report) = kernel_grid_block_summary(gpu_trace(report))
+
 kernel_histogram(report::Report; kwargs...) = kernel_histogram(gpu_trace(report); kwargs...)
+
 kernel_duration_summary(report::Report) = kernel_duration_summary(gpu_trace(report))
+
 memory_time_summary(report::Report) = memory_time_summary(gpu_trace(report))
+
 memory_size_summary(report::Report) = memory_size_summary(gpu_trace(report))
+
 api_summary(report::Report) = api_summary(api_trace(report))
+
 api_gpu_summary(report::Report) = api_gpu_summary(api_trace(report), gpu_trace(report))
+
 kernel_execution_trace(report::Report) =
     kernel_execution_trace(api_trace(report), gpu_trace(report))
+
 kernel_execution_summary(report::Report) =
     kernel_execution_summary(kernel_execution_trace(report))
+
 gpu_time_utilization(report::Report; kwargs...) =
     gpu_time_utilization(gpu_trace(report); kwargs...)
+
 gpu_gaps(report::Report; kwargs...) = gpu_gaps(gpu_trace(report); kwargs...)

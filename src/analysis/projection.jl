@@ -1,7 +1,7 @@
 export nvtx_push_pop_trace, nvtx_gpu_projection_trace, nvtx_gpu_projection_summary
 export nvtx_kernel_summary, nvtx_pace, nvtx_gpu_projection_pace
 
-@kwdef struct NvtxPushPop <: ReportRow
+Base.@kwdef struct NvtxPushPop <: ReportRow
     start_time::IntegerNanosecond
     end_time::IntegerNanosecond
     duration::IntegerNanosecond
@@ -19,7 +19,7 @@ export nvtx_kernel_summary, nvtx_pace, nvtx_gpu_projection_pace
     name_tree::String
 end
 
-@kwdef struct NvtxProjection <: ReportRow
+Base.@kwdef struct NvtxProjection <: ReportRow
     operation::String
     label::String
     domain::String
@@ -41,7 +41,7 @@ end
     range_stack::Vector{Int}
 end
 
-@kwdef struct NvtxProjectionSummary <: ReportRow
+Base.@kwdef struct NvtxProjectionSummary <: ReportRow
     operation::String
     style::String
     device_id::Union{Missing,Int64}
@@ -60,7 +60,7 @@ end
     average_children::Float64
 end
 
-@kwdef struct NvtxKernelSummary <: ReportRow
+Base.@kwdef struct NvtxKernelSummary <: ReportRow
     operation::String
     style::String
     global_pid::Int64

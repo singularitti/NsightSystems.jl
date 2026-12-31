@@ -32,6 +32,7 @@ end
 
 @testset "NCCL advanced operations" begin
     comm(rank) = """{"Hash":18446744073709551615,"Rank":$rank,"NumRanks":4}"""
+
     function event(start, stop, payload; name="AllReduce")
         return (;
             start,
@@ -43,6 +44,7 @@ end
             text=name,
         )
     end
+
     function channel(start, stop, rank, id; count=256)
         payload = """{"GpuTimeBegin":10000,"ApiId":$id,"Count":$count,
             "Datatype":4,"Comm":$(comm(rank))}"""

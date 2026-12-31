@@ -60,7 +60,7 @@ function kernel_pace(source, name::AbstractString; session_start=0ns)
     return _pace(intervals, session_start)
 end
 
-@kwdef struct MpiSummary <: ReportRow
+Base.@kwdef struct MpiSummary <: ReportRow
     operation::String
     instances::Int
     total_time::IntegerNanosecond

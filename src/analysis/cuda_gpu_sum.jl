@@ -17,7 +17,7 @@ const BYTE_SCALES = (
 )
 
 "Timing statistics for a group of CUDA operations."
-@kwdef struct Summary <: ReportRow
+Base.@kwdef struct Summary <: ReportRow
     "Fraction of the summed operation time, between zero and one."
     time_fraction::Float64
     "Sum of the individual durations in microseconds, including overlaps."
@@ -52,7 +52,7 @@ struct KernelConfiguration
     block::LaunchDims
 end
 
-@kwdef struct GridBlockSummary <: ReportRow
+Base.@kwdef struct GridBlockSummary <: ReportRow
     time_fraction::Float64
     total_time::Nanosecond
     instances::Int
@@ -80,7 +80,7 @@ struct KernelDurationSummary <: ReportRow
     p95_over_median::Union{Missing,Float64}
 end
 
-@kwdef struct MemorySizeSummary <: ReportRow
+Base.@kwdef struct MemorySizeSummary <: ReportRow
     operation::String
     total_bytes::Float64
     instances::Int
@@ -229,6 +229,7 @@ Combine CUDA runtime calls and GPU operations with a shared time denominator.
 api_gpu_summary(api, gpu) = _summarize(_report_rows(gpu), _report_rows(api))
 
 _grid(e) = (e.grid_x, e.grid_y, e.grid_z)
+
 _block(e) = (e.block_x, e.block_y, e.block_z)
 
 """

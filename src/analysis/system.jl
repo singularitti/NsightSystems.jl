@@ -3,7 +3,7 @@ export unified_memory_total_summary, syscall_summary, openmp_summary, openacc_su
 export green_context_summary
 
 "CPU faults grouped by the faulting instruction and its optional source location."
-@kwdef struct UnifiedMemoryCpuPageFaultSummary <: ReportRow
+Base.@kwdef struct UnifiedMemoryCpuPageFaultSummary <: ReportRow
     "Number of CPU page fault records at this location"
     cpu_page_faults::Int64
     "Instruction address or function name from StringIds"
@@ -15,7 +15,7 @@ export green_context_summary
 end
 
 "Unified memory activity for one virtual address, in bytes, faults and bytes per second."
-@kwdef struct UnifiedMemorySummary <: ReportRow
+Base.@kwdef struct UnifiedMemorySummary <: ReportRow
     "Base address shared by these fault or migration records"
     virtual_address::Union{Missing,Int64}
     "Bytes migrated to the device"
@@ -31,7 +31,7 @@ end
 end
 
 "Unified memory migration bytes, fault counts and observed address bounds."
-@kwdef struct UnifiedMemoryTotalSummary <: ReportRow
+Base.@kwdef struct UnifiedMemoryTotalSummary <: ReportRow
     "Bytes migrated to the device across all addresses"
     host_to_device_bytes::Union{Missing,Int64}
     "Bytes migrated to the host across all addresses"
@@ -78,7 +78,7 @@ function unified_memory_cpu_page_fault_summary(source)
     )
 end
 
-@kwdef mutable struct UnifiedMemoryActivity
+Base.@kwdef mutable struct UnifiedMemoryActivity
     host_to_device_bytes::Union{Missing,Int64} = missing
     device_to_host_bytes::Union{Missing,Int64} = missing
     cpu_page_faults::Union{Missing,Int64} = missing
@@ -188,7 +188,7 @@ function unified_memory_total_summary(source)
 end
 
 "Timing statistics in nanoseconds for one syscall, OpenMP or OpenACC event group."
-@kwdef struct SystemEventSummary <: ReportRow
+Base.@kwdef struct SystemEventSummary <: ReportRow
     "Fraction of the summed durations in this report"
     time_fraction::Float64
     "Sum of event durations in nanoseconds, including overlaps"
@@ -294,7 +294,7 @@ function openacc_summary(source)
 end
 
 "CUDA green context identifiers, processor counts and workqueue resources at creation."
-@kwdef struct GreenContextSummary <: ReportRow
+Base.@kwdef struct GreenContextSummary <: ReportRow
     "CUDA device identifier"
     device_id::Int64
     "Green context identifier"

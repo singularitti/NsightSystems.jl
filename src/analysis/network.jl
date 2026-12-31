@@ -12,7 +12,7 @@ struct NetworkCongestion <: ReportRow
 end
 
 "Sample statistics for a network or NVLink metric, optionally grouped by device."
-@kwdef struct LinkSummary <: ReportRow
+Base.@kwdef struct LinkSummary <: ReportRow
     metric::String
     device::Union{Missing,String}
     count::Int

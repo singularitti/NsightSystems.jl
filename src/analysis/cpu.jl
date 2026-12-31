@@ -1,7 +1,7 @@
 export cpu_trace, cpu_utilization, CpuEvent, CpuUtilization
 
 "One scheduling transition from the `SCHED_EVENTS` export table."
-@kwdef struct CpuEvent <: ReportRow
+Base.@kwdef struct CpuEvent <: ReportRow
     "Timestamp of the transition in nanoseconds"
     start_time::IntegerNanosecond
     "Hardware and VM identifiers packed into the top 16 bits of globalTid"
@@ -27,7 +27,7 @@ end
 const PreciseNanosecond = typeof(big(0.0) * ns)
 
 "Scheduling activity of one logical CPU in one time bin."
-@kwdef struct CpuUtilization <: ReportRow
+Base.@kwdef struct CpuUtilization <: ReportRow
     "Packed hardware and VM identifiers"
     machine_id::Int64
     "Logical CPU number on this machine"
@@ -176,7 +176,6 @@ With no observed time, `utilization` is `missing`. A zero-length default
 window returns an empty table.
 """
 cpu_utilization(source; kwargs...) = cpu_utilization(cpu_trace(source); kwargs...)
-
 function cpu_utilization(events::AbstractVector{CpuEvent}; bins=100, window=nothing)
     bins isa Integer && bins > 0 || throw(ArgumentError("bins must be a positive integer"))
     issorted(events; by=_switch_order) || (events = sort(events; by=_switch_order))

@@ -133,6 +133,7 @@ end
             streamId=3,
         )
     end
+
     function kernel(a, b, corr; process=pid)
         return (;
             activity(a, b, corr; process)...,
@@ -143,6 +144,7 @@ end
             greenContextId=0,
         )
     end
+
     function runtime(a, b, corr; process=pid)
         return (;
             start=a,

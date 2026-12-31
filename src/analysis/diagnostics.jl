@@ -122,7 +122,7 @@ function api_synchronizations(
 end
 
 "GPU memory operation matched to a runtime call by packed process and correlation ID."
-@kwdef struct CudaMemoryDiagnostic <: ReportRow
+Base.@kwdef struct CudaMemoryDiagnostic <: ReportRow
     start_time::IntegerNanosecond
     duration::IntegerNanosecond
     global_pid::Int64

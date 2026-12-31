@@ -127,6 +127,7 @@ end
 @testset "GPU hotspot regions" begin
     sample(t, value, gpuId=0, metricName="GR Active") =
         (; timestamp=t, value, gpuId, metricName)
+
     read_request(t, v) = sample(t, v, 0, "PCIe Read Requests to BAR1 [Requests]")
     source = (;
         GPU_METRICS=[

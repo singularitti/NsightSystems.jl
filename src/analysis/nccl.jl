@@ -3,7 +3,7 @@ export nccl_trace,
 export nccl_gpu_overlap_trace, nccl_gpu_time_utilization
 
 "An NCCL range, API call, or GPU operation merged across its channels."
-@kwdef struct NcclEvent <: ReportRow
+Base.@kwdef struct NcclEvent <: ReportRow
     start_time::IntegerNanosecond
     duration::IntegerNanosecond
     operation::String
@@ -151,7 +151,7 @@ while `match_id` identifies the matched transfer. Unknown datatype sizes give
 """
 nccl_trace(source) = _nccl_data(source).events
 
-@kwdef struct NcclSummary <: ReportRow
+Base.@kwdef struct NcclSummary <: ReportRow
     operation::String
     datatype::Union{Missing,String} = missing
     message_size::Union{Missing,String} = missing
@@ -261,7 +261,7 @@ function nccl_gpu_projection_summary(source)
     return _nccl_stats(groups)
 end
 
-@kwdef struct NcclPace <: ReportRow
+Base.@kwdef struct NcclPace <: ReportRow
     operation::String
     communicator::UInt64
     datatype::Union{Missing,String}
@@ -277,7 +277,7 @@ end
     cumulative_delta::IntegerNanosecond
 end
 
-@kwdef struct NcclStraggler <: ReportRow
+Base.@kwdef struct NcclStraggler <: ReportRow
     operation::String
     communicator::UInt64
     rank::Int64

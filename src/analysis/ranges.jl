@@ -1,6 +1,6 @@
 export nvtx_summary, nvtx_push_pop_summary, nvtx_start_end_summary, os_runtime_summary
 
-@kwdef struct NvtxSummary <: ReportRow
+Base.@kwdef struct NvtxSummary <: ReportRow
     time_fraction::Float64
     total_time::IntegerNanosecond
     instances::Int
@@ -13,7 +13,7 @@ export nvtx_summary, nvtx_push_pop_summary, nvtx_start_end_summary, os_runtime_s
     style::String
 end
 
-@kwdef struct OSRuntimeSummary <: ReportRow
+Base.@kwdef struct OSRuntimeSummary <: ReportRow
     time_fraction::Float64
     total_time::IntegerNanosecond
     instances::Int
@@ -98,6 +98,7 @@ function _nvtx_ranges(source; strings=_strings(source), style=nothing)
 end
 
 _nvtx_domain_name(data, range) = get(data.domains, range.domain, (0, ""))[2]
+
 _nvtx_stop(data, range) = coalesce(range.end_ns, data.last_time)
 
 function _nvtx_summary(data)

@@ -1,5 +1,6 @@
 @testset "Sampled GPU metrics" begin
     label(type, id, name) = (typeId=type, metricId=id, metricName=name)
+
     sample(time, type, id, value) =
         (timestamp=time, rawTimestamp=time + 100, typeId=type, metricId=id, value=value)
     tables = (;
@@ -119,6 +120,7 @@ end
 
 @testset "GPU-specific counter labels" begin
     metadata(gpu, name) = (gpuId=gpu, typeId=256, metricId=1, metricName=name)
+
     point(gpu) = (gpuId=gpu, typeId=256, metricId=1, timestamp=gpu, value=10)
     source = (;
         TARGET_INFO_GPU_METRICS=[
@@ -136,6 +138,7 @@ end
     thread = pid + 1
     point(gpu, time, value) =
         (gpuId=gpu, timestamp=time, metricName="SM Active", value=value)
+
     kernel(device, id, start, stop, name) = (;
         start,
         :end => stop,
@@ -145,7 +148,9 @@ end
         shortName=name,
         demangledName="full name",
     )
+
     call(id, start) = (; globalTid=thread, correlationId=id, start, :end => start + 1)
+
     nvtx(start, stop) = (; start, :end => stop, globalTid=thread, text="step", eventType=59)
     tables = (;
         GPU_METRICS=[

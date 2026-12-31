@@ -22,7 +22,7 @@ struct GpuMetricUtilization <: ReportRow
 end
 
 "Descriptive statistics for a single sampled metric on one GPU."
-@kwdef struct GpuMetricSummary <: ReportRow
+Base.@kwdef struct GpuMetricSummary <: ReportRow
     gpu_id::Int64
     metric::String
     count::Int
@@ -223,7 +223,7 @@ function gpu_utilization(source; bins=100, window=nothing)
 end
 
 "Pooled counter statistics for one kernel or projected NVTX label on one GPU."
-@kwdef struct GpuRangeMetricSummary <: ReportRow
+Base.@kwdef struct GpuRangeMetricSummary <: ReportRow
     operation::String
     gpu_id::Int64
     metric::String

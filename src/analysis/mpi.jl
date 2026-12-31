@@ -9,7 +9,7 @@ const MPI_EVENT_TABLES = (
 
 const MpiGroup = Tuple{String,Union{Missing,Int64}}
 
-@kwdef struct MpiEvent <: ReportRow
+Base.@kwdef struct MpiEvent <: ReportRow
     source::String
     operation::Union{Missing,String}
     name_id::Union{Missing,Int64}
@@ -28,7 +28,7 @@ const MpiGroup = Tuple{String,Union{Missing,Int64}}
     collective_recv_bytes::Union{Missing,Int64} = missing
 end
 
-@kwdef struct MpiEventSummary <: ReportRow
+Base.@kwdef struct MpiEventSummary <: ReportRow
     time_fraction::Float64
     total_time::IntegerNanosecond
     instances::Int
@@ -42,7 +42,7 @@ end
     name_id::Union{Missing,Int64}
 end
 
-@kwdef struct MpiMessageSummary <: ReportRow
+Base.@kwdef struct MpiMessageSummary <: ReportRow
     total_bytes::Int64
     instances::Int
     average_bytes::Float64

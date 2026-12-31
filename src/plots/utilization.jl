@@ -63,7 +63,6 @@ function _utilization_lane(row::CpuUtilization)
     prefix = iszero(row.machine_id) ? "" : "Host $(row.machine_id) · "
     return string(prefix, "CPU ", row.cpu)
 end
-
 function _utilization_lane(row::GpuUtilization)
     ismissing(row.global_pid) && return row.device
     host = row.global_pid >>> 48
@@ -82,7 +81,6 @@ function _utilization_values!(lanes, row::GpuMetricUtilization, i, n)
         samples[i] = value
     end
 end
-
 function _utilization_values!(lanes, row, i, n)
     samples = get!(lanes, _utilization_lane(row)) do
         return fill(NaN, n)

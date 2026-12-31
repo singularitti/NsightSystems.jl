@@ -548,7 +548,6 @@ function _frame_windows(frames::Vector{HotspotRegion}, pid)
     ordered = sort(frames; by=f -> f.start_time)
     return tid -> (isnothing(pid) || ((tid >> 24) & ID_MASK) == pid) ? ordered : ()
 end
-
 function _frame_windows(frames::Vector{CpuFrame}, pid)
     by_process = Dict{Int64,Vector{CpuFrame}}()
     for f in frames

@@ -40,10 +40,12 @@ end
 _int(x::AbstractString) = parse(Int64, strip(x))
 _int(x::Number) = Int64(x)
 _int(::Missing) = missing
+
 _text(x) = string(x)
 _text(::Missing) = missing
 
 _int_cell(row, columns, name) = _int(_cell(row, columns, name))
+
 _int_field(row, key, default=missing) = _int(_field(row, key, default))
 
 function _measurement(value, unit)

@@ -68,7 +68,6 @@ struct TimelineSeries
     y::Vector{Float64}
     hover::Vector{String}
 end
-
 TimelineSeries() = TimelineSeries(Float64[], Float64[], String[])
 
 function _add_bar!(series, left, right, row, interval, show_hover)

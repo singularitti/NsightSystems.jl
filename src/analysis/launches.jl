@@ -4,7 +4,7 @@ export kernel_execution_trace, kernel_execution_summary
 A CUDA runtime call matched to a kernel launch. Times are in nanoseconds.
 The queue interval is missing when the kernel started before the API returned.
 """
-@kwdef struct Launch <: ReportRow
+Base.@kwdef struct Launch <: ReportRow
     global_pid::Int64
     pid::Int64
     tid::Union{Missing,Int64}
@@ -41,8 +41,10 @@ end
 
 _launch_group_key(group::LaunchGroup) =
     (group.global_pid, group.tid, group.device, group.api, group.kernel)
+
 Base.isequal(a::LaunchGroup, b::LaunchGroup) =
     isequal(_launch_group_key(a), _launch_group_key(b))
+
 Base.hash(group::LaunchGroup, h::UInt) = hash(_launch_group_key(group), h)
 
 struct LaunchTimes
@@ -53,7 +55,7 @@ struct LaunchTimes
     kernel_duration::Nanosecond
 end
 
-@kwdef struct LaunchStats{T}
+Base.@kwdef struct LaunchStats{T}
     count::Int
     average::T
     median::T
@@ -67,7 +69,7 @@ Timing statistics for one process, thread, device, API function and kernel.
 Each interval has its own count and nanosecond statistics. If no launch was
 queued, the queue count is zero and its timing statistics are missing.
 """
-@kwdef struct LaunchSummary <: ReportRow
+Base.@kwdef struct LaunchSummary <: ReportRow
     global_pid::Int64
     pid::Int64
     tid::Union{Missing,Int64}

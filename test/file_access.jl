@@ -52,6 +52,7 @@ end
         return """{"S3 Operation":{"Bucket":1,"Key":$key,"Source Type":$client,
             "Operation":$operation,"Bytes Transferred":$bytes}}"""
     end
+
     event(data; tid=thread, kind=59, text=missing) =
         (; domainId=7, globalTid=tid, eventType=kind, jsonText=data, text)
     source = (;

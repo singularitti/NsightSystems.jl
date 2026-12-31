@@ -8,8 +8,10 @@ end
     worker = main + 1
     nvtx(start, stop, text, globalTid=main) =
         (; start=origin + start, :end => origin + stop, eventType=59, text, globalTid)
+
     switch(t, cpu, isSchedIn, globalTid=main) =
         (; start=origin + t, cpu, isSchedIn, globalTid)
+
     sample(t, componentId, eventId, count, vmId=5) =
         (; start=origin + t, :end => origin + t + 10, componentId, eventId, count, vmId)
     counters = [

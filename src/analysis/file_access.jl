@@ -1,7 +1,7 @@
 export file_access_summary, s3_access_summary
 
 "Read and write counters for one OS runtime file access descriptor."
-@kwdef struct FileAccessSummary <: ReportRow
+Base.@kwdef struct FileAccessSummary <: ReportRow
     file_access_id::Int64
     file_path::Union{Missing,String}
     opened_at::Union{Missing,IntegerNanosecond}
@@ -18,7 +18,7 @@ export file_access_summary, s3_access_summary
 end
 
 "Access and transfer counters for one S3 object across all processes."
-@kwdef struct S3AccessSummary <: ReportRow
+Base.@kwdef struct S3AccessSummary <: ReportRow
     bucket::String
     key::String
     pid::Int64
@@ -54,7 +54,7 @@ function _access_metadata(source)
     return (; names, ranks, machine_name)
 end
 
-@kwdef mutable struct AccessCounts
+Base.@kwdef mutable struct AccessCounts
     threads::Set{Int64} = Set{Int64}()
     accesses::Int = 0
     reads::Int = 0

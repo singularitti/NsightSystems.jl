@@ -1,6 +1,5 @@
 module NsightSystems
 
-using Base: @kwdef
 using JSON: JSON
 using RecipesBase: RecipesBase, @recipe, @series, @userplot
 using Tables: Tables, rows
@@ -14,9 +13,12 @@ const LaunchDims = NTuple{3,Union{Missing,Int64}}
 
 # A vector of report rows is a table, including when it has no records.
 abstract type ReportRow <: Tables.AbstractRow end
+
 Tables.columnnames(row::ReportRow) = fieldnames(typeof(row))
+
 Tables.getcolumn(row::ReportRow, name::Symbol) = getfield(row, name)
 Tables.getcolumn(row::ReportRow, i::Int) = getfield(row, i)
+
 function Tables.schema(::AbstractVector{T}) where {T<:ReportRow}
     return Tables.Schema(fieldnames(T), fieldtypes(T))
 end

@@ -4,7 +4,7 @@ export vulkan_marker_summary,
     vulkan_gpu_marker_summary, vulkan_api_summary, vulkan_api_trace
 export nvvideo_api_summary, wddm_queue_summary
 
-@kwdef struct GraphicsRangeSummary <: ReportRow
+Base.@kwdef struct GraphicsRangeSummary <: ReportRow
     time_fraction::Float64
     total_time::IntegerNanosecond
     instances::Int
@@ -151,7 +151,7 @@ opengl_khr_range_summary(source) = _khr_ranges(source, 62)
 """Summarize GPU ranges (class 63) with the same grouping as [`opengl_khr_range_summary`](@ref)."""
 opengl_khr_gpu_range_summary(source) = _khr_ranges(source, 63)
 
-@kwdef struct VulkanApiEvent <: ReportRow
+Base.@kwdef struct VulkanApiEvent <: ReportRow
     start_time::IntegerNanosecond
     duration::Union{Missing,IntegerNanosecond}
     operation::Union{Missing,String}
@@ -203,7 +203,7 @@ function vulkan_api_trace(source)
     return sort!(events; by=r -> r.start_time)
 end
 
-@kwdef struct GraphicsApiSummary <: ReportRow
+Base.@kwdef struct GraphicsApiSummary <: ReportRow
     time_fraction::Float64
     total_time::IntegerNanosecond
     instances::Int
@@ -267,7 +267,7 @@ function nvvideo_api_summary(source)
     return _graphics_api_summary(source, tables)
 end
 
-@kwdef struct WddmQueueSummary <: ReportRow
+Base.@kwdef struct WddmQueueSummary <: ReportRow
     "Fraction of the process interval covered by at least one packet in this queue."
     utilization::Float64
     busy_time::IntegerNanosecond

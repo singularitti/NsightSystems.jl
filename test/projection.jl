@@ -12,8 +12,10 @@
         text=label,
         textId=id,
     )
+
     call(start, stop, correlation; tid=thread, chain=missing) =
         (; start, :end => stop, globalTid=tid, correlationId=correlation, callchainId=chain)
+
     gpu(start, stop, correlation; pid=process, device=0, stream=1) = (;
         start,
         :end => stop,

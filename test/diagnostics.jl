@@ -3,6 +3,7 @@
     other = (2 << 48) | (7 << 24)
     call(id, corr, start, stop; tid=pid + 8) =
         (; nameId=id, correlationId=corr, start, var"end"=stop, globalTid=tid)
+
     copy_event(id; size=64001, kind=1, src=0, dst=2, from=missing, to=0) = (;
         start=100,
         var"end"=100 + id,
@@ -16,6 +17,7 @@
         bytes=size,
         greenContextId=0,
     )
+
     fill_event(id, kind) = (;
         start=100,
         var"end"=100 + id,
@@ -25,6 +27,7 @@
         bytes=8,
         greenContextId=3,
     )
+
     nvtx(kind, start, stop, text) =
         (; eventType=kind, start, var"end"=stop, text, domainId=1, globalTid=pid + 8)
     report = Report((;
@@ -149,8 +152,10 @@ end
     pid = 7 << 24
     cuda(start, stop; device=0, context=1) =
         (; start, var"end"=stop, deviceId=device, globalPid=pid, contextId=context)
+
     gfx(start, stop) =
         (; start, var"end"=stop, gpu=0, globalTid=pid + 9, shortContextId=3, contextId=2)
+
     pause(start, stop; name=1, tid=pid + 20) =
         (; start, var"end"=stop, globalTid=tid, nameId=name)
     report = Report((;

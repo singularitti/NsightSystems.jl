@@ -6,7 +6,7 @@ export TraceEvent, end_time, load_trace
 A CUDA GPU operation with timing, launch dimensions, and memory information.
 See [`gpu_trace`](@ref) and [`load_trace`](@ref) for supported inputs.
 """
-@kwdef struct TraceEvent <: ReportRow
+Base.@kwdef struct TraceEvent <: ReportRow
     "Start time in Unitful nanoseconds"
     start_time::Nanosecond
     "Elapsed time in Unitful nanoseconds"
@@ -52,7 +52,6 @@ See [`gpu_trace`](@ref) and [`load_trace`](@ref) for supported inputs.
     "Packed process identifier, missing in most formatted GPU trace reports"
     global_pid::Union{Int64,Missing} = missing
 end
-
 # Preserve the original positional constructor for GPU traces without a PID.
 TraceEvent(fields::Vararg{Any,21}) = TraceEvent(fields..., missing)
 

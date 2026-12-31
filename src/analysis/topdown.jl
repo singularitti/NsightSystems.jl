@@ -5,7 +5,7 @@ const ARM_SLOT_WIDTHS = (;
 )
 
 "One Arm CPU performance metric for a representative NVTX push/pop range."
-@kwdef struct NvtxCpuTopdown <: ReportRow
+Base.@kwdef struct NvtxCpuTopdown <: ReportRow
     "Domain and label of the range"
     operation::String
     "Domain-qualified names from the root range through this range"
@@ -230,6 +230,7 @@ function _arm_metrics(counts, core, cpu_time)
         end
         return nothing
     end
+
     percent(name, fraction) = emit(name, 100 * fraction, "%")
     emit("IPC", retired / cycles, "instructions/cycle")
     percent("RETIRING", issued * retire_rate)

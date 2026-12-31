@@ -71,10 +71,13 @@ function _raw_columns(table::ExportTable)
 end
 
 Tables.columnnames(table::ExportTable) = getfield(table, :names)
+
 Tables.getcolumn(table::ExportTable, key::Symbol) =
     Tables.getcolumn(_raw_columns(table), key)
 Tables.getcolumn(table::ExportTable, i::Int) = Tables.getcolumn(_raw_columns(table), i)
+
 Tables.schema(table::ExportTable) = Tables.schema(_raw_columns(table))
+
 Tables.rows(table::ExportTable) = Tables.rows(_raw_columns(table))
 
 function Base.show(io::IO, table::ExportTable)

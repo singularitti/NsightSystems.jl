@@ -42,6 +42,7 @@ end
 
 _table_names(source::NamedTuple) = keys(source)
 _table_names(source::AbstractDict) = Symbol.(collect(keys(source)))
+
 _source_table(source::NamedTuple, key) = get(source, key, nothing)
 _source_table(source::AbstractDict, key) =
     get(source, key, get(source, string(key), nothing))
@@ -183,7 +184,7 @@ end
 A CUDA runtime call with timing and identifiers for the calling process and thread.
 See [`api_trace`](@ref) and [`load_api_trace`](@ref) for supported inputs.
 """
-@kwdef struct ApiEvent <: ReportRow
+Base.@kwdef struct ApiEvent <: ReportRow
     "Start time in Unitful nanoseconds"
     start_time::Nanosecond
     "Elapsed time in Unitful nanoseconds"

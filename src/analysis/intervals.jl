@@ -10,7 +10,7 @@ struct GpuGap <: ReportRow
     duration::Nanosecond
 end
 
-@kwdef struct GpuUtilization <: ReportRow
+Base.@kwdef struct GpuUtilization <: ReportRow
     global_pid::Union{Missing,Int64}
     device::String
     start_time::Nanosecond
