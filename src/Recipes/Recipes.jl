@@ -1,6 +1,7 @@
 module Recipes
 
 using Base: @kwdef
+using JSON: JSON
 using Tables: Tables, rows
 using Unitful: Quantity, s, ms, μs, ns, uconvert, ustrip
 
@@ -32,7 +33,20 @@ include("ranges.jl")
 include("mpi.jl")
 include("intervals.jl")
 include("report.jl")
+include("cpu.jl")
+include("gpu_metrics.jl")
+include("graphics.jl")
+include("frames.jl")
+include("system.jl")
+include("file_access.jl")
+include("network.jl")
+include("diagnostics.jl")
+include("activity.jl")
+include("projection.jl")
+include("topdown.jl")
+include("nccl.jl")
 include("visualization.jl")
+include("utilization_plots.jl")
 include("show.jl")
 
 end

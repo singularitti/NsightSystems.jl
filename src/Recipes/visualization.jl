@@ -147,9 +147,9 @@ backend such as Plots.jl. Overlapping operations are stacked. A Unitful pair
 `window=(start, stop)` clips the displayed time range. Zero-length operations
 are excluded. Pass standard plot attributes such as `size` and `title` as keywords.
 """
-@userplot GPUTimeline
+@userplot GpuTimeline
 
-@recipe function f(plot::GPUTimeline)
+@recipe function f(plot::GpuTimeline)
     source = only(plot.args)
     trace = source isa Report ? gpu_trace(source) : source
     window = pop!(plotattributes, :window, nothing)
@@ -207,7 +207,7 @@ default width in pixels. A backend's explicit `size` overrides this default.
 function gpu_timeline(trace; width=1000, kwargs...)
     width isa Integer && width >= 420 ||
         throw(ArgumentError("timeline width must be an integer of at least 420 pixels"))
-    applicable(RecipesBase.plot, GPUTimeline((trace,))) || throw(
+    applicable(RecipesBase.plot, GpuTimeline((trace,))) || throw(
         ArgumentError(
             "load a RecipesBase plotting backend, for example with `using Plots`"
         ),

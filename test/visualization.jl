@@ -1,9 +1,9 @@
 using RecipesBase: apply_recipe
-using NsightSystems.Recipes: GPUTimeline
+using NsightSystems.Recipes: GpuTimeline
 
 # Exercise the recipe without loading a plotting backend.
 _timeline_series(trace; kwargs...) =
-    apply_recipe(Dict{Symbol,Any}(kwargs), GPUTimeline((trace,)))
+    apply_recipe(Dict{Symbol,Any}(kwargs), GpuTimeline((trace,)))
 
 @testset "RecipesBase GPU timeline" begin
     event(start, duration, stream, name) = (;

@@ -29,6 +29,7 @@ function Report(path::AbstractString)
     end
 end
 
+_table_names(report::Report) = _table_names(report.tables)
 _source_table(report::Report, key) = _source_table(report.tables, key)
 
 # A report contains raw data only. Trace-based methods also accept a trace
@@ -36,7 +37,8 @@ _source_table(report::Report, key) = _source_table(report.tables, key)
 gpu_summary(report::Report) = gpu_summary(gpu_trace(report))
 kernel_summary(report::Report) = kernel_summary(gpu_trace(report))
 kernel_grid_block_summary(report::Report) = kernel_grid_block_summary(gpu_trace(report))
-kernel_histogram(report::Report) = kernel_histogram(gpu_trace(report))
+kernel_histogram(report::Report; kwargs...) = kernel_histogram(gpu_trace(report); kwargs...)
+kernel_duration_summary(report::Report) = kernel_duration_summary(gpu_trace(report))
 memory_time_summary(report::Report) = memory_time_summary(gpu_trace(report))
 memory_size_summary(report::Report) = memory_size_summary(gpu_trace(report))
 api_summary(report::Report) = api_summary(api_trace(report))

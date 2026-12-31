@@ -45,6 +45,13 @@
     @test isempty(memory_size_summary(TraceEvent[]))
     @test isempty(kernel_grid_block_summary(TraceEvent[]))
     @test isempty(kernel_histogram(TraceEvent[]))
+    @test isempty(kernel_duration_summary(TraceEvent[]))
+    distribution = only(kernel_duration_summary(trace))
+    @test distribution.count == 2
+    @test distribution.median == 2000ns
+    @test distribution.p95 ≈ 2900ns
+    @test distribution.p95_over_median ≈ 1.45
+    @test distribution.maximum == 3000ns
 
     formatted = load_summary([(
         Operation="example",
@@ -223,6 +230,9 @@ end
     @testset "Raw tables and report analyses" begin
         report = Report(source)
         @test report.tables === source
+        @test length(kernel_histogram(report; include_zero=true)) == 5
+        @test only(kernel_duration_summary(report)).count == 5
+        @test ismissing(only(kernel_duration_summary(gpu[end:end])).p95_over_median)
         @test report.tables.CUPTI_ACTIVITY_KIND_KERNEL === source.CUPTI_ACTIVITY_KIND_KERNEL
         @test first(report.tables.CUPTI_ACTIVITY_KIND_KERNEL).shortName == 1
         @test !applicable(getindex, report, :CUPTI_ACTIVITY_KIND_KERNEL)

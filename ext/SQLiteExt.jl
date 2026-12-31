@@ -3,7 +3,7 @@ module SQLiteExt
 using SQLite: SQLite, DBInterface
 using Tables: Tables
 using NsightSystems.Recipes: open_report
-import NsightSystems.Recipes: _source_table, _open_sqlite, _report_tables
+import NsightSystems.Recipes: _source_table, _open_sqlite, _report_tables, _table_names
 
 function _open_sqlite(f, path::AbstractString)
     db = SQLite.DB(path)
@@ -13,6 +13,11 @@ function _open_sqlite(f, path::AbstractString)
     finally
         DBInterface.close!(db)
     end
+end
+
+function _table_names(db::SQLite.DB)
+    query = DBInterface.execute(db, "SELECT name FROM sqlite_master WHERE type='table'")
+    return [Symbol(row.name) for row in query]
 end
 
 function _source_table(db::SQLite.DB, key::Symbol)

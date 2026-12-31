@@ -1,5 +1,6 @@
 export Summary, load_summary, is_time_consistent, check_total_time, get_total_time
 export gpu_summary, kernel_summary, kernel_grid_block_summary, kernel_histogram
+export kernel_duration_summary
 export memory_time_summary, memory_size_summary, api_summary, api_gpu_summary
 
 const BYTE_SCALES = (
@@ -69,6 +70,14 @@ struct KernelDuration <: ReportRow
     operation::String
     duration::Nanosecond
     device::String
+end
+
+struct KernelDurationSummary <: ReportRow
+    count::Int
+    median::Nanosecond
+    p95::Nanosecond
+    maximum::Nanosecond
+    p95_over_median::Union{Missing,Float64}
 end
 
 @kwdef struct MemorySizeSummary <: ReportRow
@@ -249,14 +258,39 @@ function kernel_grid_block_summary(trace)
 end
 
 """
-    kernel_histogram(trace)
+    kernel_histogram(trace; include_zero=false)
 
-Return positive kernel durations in nanoseconds for histogramming, one row per observed kernel.
+Return one duration per kernel launch for histogramming. Set `include_zero`
+to include zero-duration launches in the distribution.
 """
-function kernel_histogram(trace)
+function kernel_histogram(trace; include_zero=false)
     return KernelDuration[
         KernelDuration(e.operation, e.duration, e.device) for
-        e in _report_rows(trace) if _category(e) == CUDA_KERNEL && e.duration > 0ns
+        e in _report_rows(trace) if _category(e) == CUDA_KERNEL &&
+            (e.duration > 0ns || (include_zero && iszero(e.duration)))
+    ]
+end
+
+"""
+    kernel_duration_summary(trace)
+    kernel_duration_summary(report)
+
+Summarize the distribution of all nonnegative kernel durations, including
+zero-duration launches. The median and 95th percentile use linear interpolation.
+The ratio is missing if the median is zero. An empty trace yields no rows.
+"""
+function kernel_duration_summary(trace)
+    times = Float64[
+        ustrip(ns, event.duration) for event in _report_rows(trace) if
+        _category(event) == CUDA_KERNEL && event.duration >= 0ns
+    ]
+    isempty(times) && return KernelDurationSummary[]
+    middle, p95 = quantile!(times, [0.5, 0.95])
+    ratio = iszero(middle) ? missing : p95 / middle
+    return [
+        KernelDurationSummary(
+            length(times), middle * ns, p95 * ns, maximum(times) * ns, ratio
+        ),
     ]
 end
 

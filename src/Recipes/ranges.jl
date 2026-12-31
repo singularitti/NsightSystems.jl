@@ -1,4 +1,4 @@
-export nvtx_summary, os_runtime_summary
+export nvtx_summary, nvtx_push_pop_summary, nvtx_start_end_summary, os_runtime_summary
 
 @kwdef struct NvtxSummary <: ReportRow
     time_fraction::Float64
@@ -37,27 +37,22 @@ function _nvtx_domain(row)
 end
 
 struct NvtxRange
+    id::Int
     start_ns::Int64
     end_ns::Union{Missing,Int64}
+    thread::Union{Missing,Int64}
+    same_thread::Bool
     domain::Union{Nothing,Tuple{Int64,Int64}}
     label::String
     style::String
+    payload::Union{Missing,String}
 end
 
-"""
-    nvtx_summary(source)
-
-Summarize NVTX push/pop and start/end ranges from the exported `NVTX_EVENTS`
-table. A range without an end is counted through the latest timestamp observed
-in that table. Each row groups a `domain:range` name and range style, and
-`time_fraction` is its share of the summed range durations, including overlaps.
-"""
-function nvtx_summary(source)
-    strings = _strings(source)
+function _nvtx_ranges(source; strings=_strings(source), style=nothing)
     domains = Dict{Tuple{Int64,Int64},Tuple{Int64,String}}()
     ranges = NvtxRange[]
     last_time = typemin(Int64)
-    for row in _table(source, :NVTX_EVENTS)
+    for (id, row) in enumerate(_table(source, :NVTX_EVENTS))
         start = _int_field(row, :start)
         stop = _int_field(row, :end)
         ismissing(start) || (last_time = max(last_time, start))
@@ -73,19 +68,44 @@ function nvtx_summary(source)
                 domains[domain] = (start, label)
             end
         elseif event_type in (59, 60, 70, 71)
-            style = event_type in (59, 70) ? "PushPop" : "StartEnd"
+            kind = event_type in (59, 70) ? "PushPop" : "StartEnd"
+            isnothing(style) || kind == style || continue
+            if !ismissing(stop) && stop < start
+                throw(ArgumentError("NVTX range ends before it starts"))
+            end
+            thread = _int_field(row, :globalTid)
+            end_thread = _int_field(row, :endGlobalTid)
+            same_thread = ismissing(end_thread) || isequal(thread, end_thread)
             label = get(strings, _int_field(row, :textId), _field(row, :text, ""))
-            push!(ranges, NvtxRange(start, stop, _nvtx_domain(row), label, style))
+            payload = _field(row, :jsonText)
+            push!(
+                ranges,
+                NvtxRange(
+                    id,
+                    start,
+                    stop,
+                    thread,
+                    same_thread,
+                    _nvtx_domain(row),
+                    label,
+                    kind,
+                    payload,
+                ),
+            )
         end
     end
+    return (; ranges, domains, last_time)
+end
 
+_nvtx_domain_name(data, range) = get(data.domains, range.domain, (0, ""))[2]
+_nvtx_stop(data, range) = coalesce(range.end_ns, data.last_time)
+
+function _nvtx_summary(data)
     groups = Dict{Tuple{String,String},Vector{Int64}}()
     overall = Int64(0)
-    for range in ranges
-        stop = coalesce(range.end_ns, last_time)
-        duration = stop - range.start_ns
-        duration >= 0 || throw(ArgumentError("NVTX range ends before it starts"))
-        domain_name = get(domains, range.domain, (0, ""))[2]
+    for range in data.ranges
+        duration = _nvtx_stop(data, range) - range.start_ns
+        domain_name = _nvtx_domain_name(data, range)
         operation = string(domain_name, ':', range.label)
         push!(get!(Vector{Int64}, groups, (operation, range.style)), duration)
         overall += duration
@@ -96,6 +116,30 @@ function nvtx_summary(source)
     ]
     return sort!(result; by=row -> (-row.total_time, row.operation, row.style))
 end
+
+"""
+    nvtx_summary(source)
+
+Summarize NVTX push/pop and start/end ranges from the exported `NVTX_EVENTS`
+table. A range without an end is counted through the latest timestamp observed
+in that table. Each row groups a `domain:range` name and range style, and
+`time_fraction` is its share of the summed range durations, including overlaps.
+"""
+nvtx_summary(source) = _nvtx_summary(_nvtx_ranges(source))
+
+"""
+    nvtx_push_pop_summary(source)
+
+Like [`nvtx_summary`](@ref), with counts and time fractions for push/pop ranges only.
+"""
+nvtx_push_pop_summary(source) = _nvtx_summary(_nvtx_ranges(source; style="PushPop"))
+
+"""
+    nvtx_start_end_summary(source)
+
+Like [`nvtx_summary`](@ref), with counts and time fractions for start/end ranges only.
+"""
+nvtx_start_end_summary(source) = _nvtx_summary(_nvtx_ranges(source; style="StartEnd"))
 
 """
     os_runtime_summary(source)

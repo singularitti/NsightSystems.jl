@@ -43,9 +43,19 @@ trace = load_trace(CSV.File("cuda_gpu_trace.csv"))
 summary = gpu_summary(trace)
 ~~~
 
-The [report guide](docs/src/man/reports.md) covers CUDA kernels, memory
-transfers, API and queue times, GPU gaps, timelines, NVTX, OS runtime,
-and MPI. Raw `.nsys-rep` and `.qdrep` captures require a separate export.
+Choose a utilization plot according to the tables in the capture.
+
+~~~julia
+cpuutilizationplot(report; bins=100)     # SCHED_EVENTS
+gpuutilizationplot(report; bins=100)     # sampled GPU hardware counters
+gputimeutilizationplot(report; bins=100) # CUDA kernels
+~~~
+
+The [report guide](docs/src/man/reports.md) explains the denominators,
+sample coverage and required tables. It also maps NVIDIA's report, recipe
+and diagnostic names to Julia functions for CUDA, NVTX, MPI, NCCL, system
+events, graphics, networking and storage. Native `.nsys-rep` and `.qdrep`
+captures require a separate export.
 
 ## Installation
 

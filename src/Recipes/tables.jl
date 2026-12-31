@@ -40,6 +40,8 @@ function open_report(f, path::AbstractString)
     return _open_sqlite(f, path)
 end
 
+_table_names(source::NamedTuple) = keys(source)
+_table_names(source::AbstractDict) = Symbol.(collect(keys(source)))
 _source_table(source::NamedTuple, key) = get(source, key, nothing)
 _source_table(source::AbstractDict, key) =
     get(source, key, get(source, string(key), nothing))
@@ -208,6 +210,16 @@ end
 
 _strip_api_version(name) = replace(name, r"_v\d{4}$" => "")
 
+function _thread_names(source, strings)
+    threads = Dict{Int64,Tuple{Union{Missing,Int64},Union{Missing,String}}}()
+    for row in _table(source, :ThreadNames; optional=true)
+        threads[_int_field(row, :globalTid)] = (
+            _int_field(row, :priority), _resolve_label(_field(row, :nameId), strings)
+        )
+    end
+    return threads
+end
+
 """
     api_trace(source)
 
@@ -218,12 +230,7 @@ export table name, or a SQLite connection inside [`open_report`](@ref).
 """
 function api_trace(source)
     strings = _strings(source)
-    threads = Dict{Int64,Tuple{Union{Missing,Int64},Union{Missing,String}}}()
-    for row in _table(source, :ThreadNames; optional=true)
-        threads[_int_field(row, :globalTid)] = (
-            _int_field(row, :priority), _resolve_label(_field(row, :nameId), strings)
-        )
-    end
+    threads = _thread_names(source, strings)
     events = ApiEvent[]
     for row in _table(source, :CUPTI_ACTIVITY_KIND_RUNTIME)
         start_time, duration = _export_timing(row)

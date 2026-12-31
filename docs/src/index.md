@@ -74,11 +74,11 @@ Depth = 3
 ## Library outline
 
 ```@contents
-Pages = ["man/reports.md"]
+Pages = ["man/reports.md", "man/traces.md", "man/analysis.md"]
 ```
 
 ### [Index](@id main-index)
 
 ```@index
-Pages = ["man/reports.md"]
+Pages = ["man/reports.md", "man/traces.md", "man/analysis.md"]
 ```
