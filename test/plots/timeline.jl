@@ -1,9 +1,9 @@
 using RecipesBase: apply_recipe
-using NsightSystems.Recipes: GpuTimeline
+using NsightSystems: GpuTimelinePlot
 
 # Exercise the recipe without loading a plotting backend.
 _timeline_series(trace; kwargs...) =
-    apply_recipe(Dict{Symbol,Any}(kwargs), GpuTimeline((trace,)))
+    apply_recipe(Dict{Symbol,Any}(kwargs), GpuTimelinePlot((trace,)))
 
 @testset "RecipesBase GPU timeline" begin
     event(start, duration, stream, name) = (;
@@ -59,7 +59,12 @@ _timeline_series(trace; kwargs...) =
         @test isequal(getproperty.(data, :args), getproperty.(series, :args))
     end
     @test_throws ArgumentError _timeline_series(trace; window=(10ns, 10ns))
-    @test_throws ArgumentError gpu_timeline(trace; width=300)
+    @test_throws ArgumentError _timeline_series(trace; timeline_width=300)
+    wide = first(_timeline_series(trace; timeline_width=1200))
+    @test first(wide.plotattributes[:size]) == 1200
+    @test !haskey(wide.plotattributes, :timeline_width)
+    sized = first(_timeline_series(trace; timeline_width=1200, size=(800, 360)))
+    @test sized.plotattributes[:size] == (800, 360)
     for empty in (trace[1:0], trace)
         data = only(_timeline_series(empty; window=(100ns, 200ns)))
         @test isempty(first(data.args))
@@ -79,7 +84,7 @@ _timeline_series(trace; kwargs...) =
         (Start=3, Duration=1, Name="second", globalPid=5 << 24),
         (Start=1, Duration=2, Name="third", globalPid=(Int64(1) << 48) | (5 << 24)),
     ])
-    bars, ticks, _, _, _ = NsightSystems.Recipes._timeline_data(hosts, nothing, 1000, true)
+    bars, ticks, _, _, _ = NsightSystems._timeline_data(hosts, nothing, 1000, true)
     @test length(unique(ticks)) == 2
     @test all(occursin("PID 5", label) for label in ticks)
     @test length(bars.kernel.hover) == 3

@@ -18,8 +18,12 @@ Analyze existing Nsight Systems exports in Julia without running `nsys`,
 loading NVIDIA's report extensions, or starting Python. To analyze a SQLite
 export on Julia 1.9 or later, load SQLite.jl. Load Plots.jl for the timeline.
 
+`using NsightSystems` exposes the report reader, analyses and plotting
+functions. Use `report.tables` for raw data. Analysis functions return
+tables, and the plotting functions end in `plot` or `plot!`.
+
 ~~~julia
-using NsightSystems.Recipes
+using NsightSystems
 using SQLite
 using Plots
 
@@ -28,7 +32,7 @@ propertynames(report.tables)
 starts = report.tables.CUPTI_ACTIVITY_KIND_KERNEL.start
 summary = gpu_summary(report)
 busy = gpu_time_utilization(report; bins=100)
-timeline = gputimeline(report)
+timeline = gputimelineplot(report)
 ~~~
 
 The first access to a table loads and caches all its columns. Keep the file
@@ -36,7 +40,7 @@ available and unchanged while using the report. You can also pass a named
 tuple of exported tables to `Report` or load a formatted trace directly.
 
 ~~~julia
-using NsightSystems.Recipes
+using NsightSystems
 using CSV
 
 trace = load_trace(CSV.File("cuda_gpu_trace.csv"))
@@ -46,9 +50,9 @@ summary = gpu_summary(trace)
 Choose a utilization plot according to the tables in the capture.
 
 ~~~julia
-cpuutilizationplot(report; bins=100)     # SCHED_EVENTS
-gpuutilizationplot(report; bins=100)     # sampled GPU hardware counters
-gputimeutilizationplot(report; bins=100) # CUDA kernels
+cpuutilplot(report; bins=100)     # SCHED_EVENTS
+gpuutilplot(report; bins=100)     # sampled GPU hardware counters
+gputimeutilplot(report; bins=100) # CUDA kernels
 ~~~
 
 The [report guide](docs/src/man/reports.md) explains the denominators,

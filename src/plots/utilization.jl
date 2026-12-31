@@ -1,32 +1,32 @@
 """
-    cpuutilizationplot(source; bins=100, window=nothing, kwargs...)
-    cpuutilizationplot(result; kwargs...)
+    cpuutilplot(source; bins=100, window=nothing, kwargs...)
+    cpuutilplot(result; kwargs...)
 
 Plot confirmed CPU busy time as a percentage of each bin, one lane per
 logical CPU and machine. Pass a report or rows from [`cpu_utilization`](@ref).
 Unobserved bins are blank. Partial coverage gives a lower bound.
 """
-@userplot CpuUtilizationPlot
+@userplot CpuUtilPlot
 
 """
-    gpuutilizationplot(source; bins=100, window=nothing, kwargs...)
-    gpuutilizationplot(result; kwargs...)
+    gpuutilplot(source; bins=100, window=nothing, kwargs...)
+    gpuutilplot(result; kwargs...)
 
 Show sampled hardware percentages by GPU and counter. Pass a report or
 rows from [`gpu_utilization`](@ref). Counters with no samples are omitted.
-For kernel activity without GPU hardware counters, see [`gputimeutilizationplot`](@ref).
+For kernel activity without GPU hardware counters, see [`gputimeutilplot`](@ref).
 """
-@userplot GpuUtilizationPlot
+@userplot GpuUtilPlot
 
 """
-    gputimeutilizationplot(source; bins=100, window=nothing, kwargs...)
-    gputimeutilizationplot(result; kwargs...)
+    gputimeutilplot(source; bins=100, window=nothing, kwargs...)
+    gputimeutilplot(result; kwargs...)
 
 Plot CUDA kernel busy time by process and device. Accept a report, GPU
 trace or rows from [`gpu_time_utilization`](@ref). Concurrent kernels in
 one process on one device count once by default.
 """
-@userplot GpuTimeUtilizationPlot
+@userplot GpuTimeUtilPlot
 
 const UTILIZATION_LABELS = (
     gpu_active="GPU active",
@@ -37,11 +37,10 @@ const UTILIZATION_LABELS = (
     dram_write="DRAM write",
 )
 
-_utilization_analysis(::CpuUtilizationPlot) =
-    cpu_utilization, CpuUtilization, "CPU busy time"
-_utilization_analysis(::GpuUtilizationPlot) =
+_utilization_analysis(::CpuUtilPlot) = cpu_utilization, CpuUtilization, "CPU busy time"
+_utilization_analysis(::GpuUtilPlot) =
     gpu_utilization, GpuMetricUtilization, "GPU hardware counters"
-_utilization_analysis(::GpuTimeUtilizationPlot) =
+_utilization_analysis(::GpuTimeUtilPlot) =
     gpu_time_utilization, GpuUtilization, "CUDA kernel busy time"
 
 function _utilization_rows(plot, attributes)
@@ -122,9 +121,7 @@ function _utilization_data(data)
     return edges, labels, lanes, axis
 end
 
-@recipe function f(
-    plot::Union{CpuUtilizationPlot,GpuUtilizationPlot,GpuTimeUtilizationPlot}
-)
+@recipe function f(plot::Union{CpuUtilPlot,GpuUtilPlot,GpuTimeUtilPlot})
     data, heading = _utilization_rows(plot, plotattributes)
     edges, labels, lanes, axis = _utilization_data(data)
     n = length(labels)
@@ -139,10 +136,10 @@ end
     upper = max(100.0, ceil(ceiling))
     if n == 1
         size --> (950, 275)
-        ylabel --> (plot isa GpuUtilizationPlot ? "Utilization (%)" : "Busy time (%)")
+        ylabel --> (plot isa GpuUtilPlot ? "Utilization (%)" : "Busy time (%)")
         ylims --> (0, upper)
         seriestype := :path
-        seriescolor --> (plot isa CpuUtilizationPlot ? "#0E7490" : "#7254AB")
+        seriescolor --> (plot isa CpuUtilPlot ? "#0E7490" : "#7254AB")
         linewidth --> 1.4
         fillrange --> 0
         fillalpha --> 0.22

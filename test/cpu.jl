@@ -77,7 +77,7 @@
         events = (; SCHED_EVENTS=[switch(t, 0, 1, thread), switch(t + 1, 0, 0, thread)])
         rows = cpu_utilization(events; bins=4)
         @test length(unique(getproperty.(rows, :start_time))) == 4
-        @test last(first(NsightSystems.Recipes._utilization_data(rows))) == 1.0
+        @test last(first(NsightSystems._utilization_data(rows))) == 1.0
         @test getproperty.(rows, :busy_time) == fill(0.25ns, 4)
         @test getproperty.(rows, :utilization) == ones(4)
     end

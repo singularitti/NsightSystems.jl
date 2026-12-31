@@ -30,7 +30,7 @@ files, add CSV.jl to the environment and pass a single report with its
 column headings as the first row.
 
 ```julia
-using NsightSystems.Recipes
+using NsightSystems
 using CSV
 
 gpu = load_trace(CSV.File("cuda_gpu_trace.csv"))
@@ -59,9 +59,9 @@ events and kernels with no hardware counters, or only the counters.
 
 | Question | Required data | Result | Plot |
 | --- | --- | --- | --- |
-| When was a recorded thread running on each CPU? | `SCHED_EVENTS` | `cpu_utilization(report)` | `cpuutilizationplot(report)` |
-| When did kernels run on a GPU? | `CUPTI_ACTIVITY_KIND_KERNEL` | `gpu_time_utilization(report)` | `gputimeutilizationplot(report)` |
-| How active were GPU execution units and memory? | `GPU_METRICS` and `TARGET_INFO_GPU_METRICS`, or legacy GPU metrics events | `gpu_utilization(report)` | `gpuutilizationplot(report)` |
+| When was a recorded thread running on each CPU? | `SCHED_EVENTS` | `cpu_utilization(report)` | `cpuutilplot(report)` |
+| When did kernels run on a GPU? | `CUPTI_ACTIVITY_KIND_KERNEL` | `gpu_time_utilization(report)` | `gputimeutilplot(report)` |
+| How active were GPU execution units and memory? | `GPU_METRICS` and `TARGET_INFO_GPU_METRICS`, or legacy GPU metrics events | `gpu_utilization(report)` | `gpuutilplot(report)` |
 
 CPU results include `busy_time`, `observed_time` and bin `duration`. Divide
 confirmed non-idle time by the **whole** bin duration to get `utilization`.
@@ -73,7 +73,7 @@ The following example aligns two plots on the same time interval. Use
 an interval inside the capture, with Unitful time units.
 
 ```julia
-using NsightSystems.Recipes
+using NsightSystems
 using SQLite, Plots
 using Unitful: ms
 
@@ -81,7 +81,7 @@ report = Report("capture.sqlite")
 span = (20ms, 80ms)
 cpu = cpu_utilization(report; bins=120, window=span)
 kernel_time = gpu_time_utilization(report; bins=120, window=span)
-panel = plot(cpuutilizationplot(cpu), gputimeutilizationplot(kernel_time);
+panel = plot(cpuutilplot(cpu), gputimeutilplot(kernel_time);
              layout=(2, 1), link=:x, size=(980, 650))
 savefig(panel, "activity.pdf")
 ```
@@ -100,7 +100,7 @@ if !isempty(samples)
     counters = gpu_metric_summary(samples)
     usage = gpu_utilization(samples; bins=100)
     if !isempty(usage)
-        savefig(gpuutilizationplot(usage), "counters.pdf")
+        savefig(gpuutilplot(usage), "counters.pdf")
     end
 end
 ```
@@ -120,7 +120,7 @@ In this example the kernels run for a total of 210 μs. They overlap for
 The copy operations consume the remaining 80 μs.
 
 ```@example timeline
-using NsightSystems.Recipes
+using NsightSystems
 using Plots
 
 gpu = load_trace([
@@ -129,7 +129,7 @@ gpu = load_trace([
     (Start="100 us", Duration="90 us",  Device="GPU (0)", Ctx=1, Strm=2, Name="init"),
     (Start="190 us", Duration="25 us",  Device="GPU (0)", Ctx=1, Strm=1, Name="[CUDA memcpy DtoH]"),
 ]; pid=22)
-gputimeline(gpu)
+gputimelineplot(gpu)
 ```
 
 ```@example timeline
@@ -144,6 +144,13 @@ were occupied. Use `cumulative=true` to count every concurrent kernel. That
 fraction can exceed 1. `gpu_gaps` counts both kernels and memory operations
 as activity and makes no adjustment for profiler overhead.
 
+When comparing `gpu_time_utilization` with NVIDIA's `cuda_gpu_time_util_map`,
+check the start time, end time and bin width. Julia divides the window into
+equal parts, including fractional nanoseconds. The Nsight Systems 2026.6.1
+Python recipe rounds the width up to a whole nanosecond and reports
+percentages to one decimal place. A shift in the bin edges can move part of
+a kernel into an adjacent bin even when the total busy time agrees.
+
 Each stream has a separate row. Concurrent operations in one stream are
 stacked, and short bars can show their operation names on backends that
 support hover. Use Unitful times for the endpoints of a display window.
@@ -153,13 +160,14 @@ The recipe accepts Plots.jl attributes including `title` and `size`.
 using Plots
 using Unitful: μs
 
-timeline = gputimeline(gpu; window=(50μs, 200μs), size=(1000, 300))
+timeline = gputimelineplot(gpu; window=(50μs, 200μs), size=(1000, 300))
 savefig(timeline, "timeline.pdf")
 ```
 
-`@userplot GpuTimeline` defines `gputimeline` and `gputimeline!`. Use
-`gputimeline!(plot, gpu)` to add a timeline to an existing plot.
-`gpu_timeline(gpu; width=1000)` wraps the same recipe.
+The four RecipesBase functions end in `plot`. Each also has a `!` form.
+For example, `gputimelineplot!(plot, gpu)` adds a timeline to an existing plot.
+Use `timeline_width` to change the default width in pixels or `size` to
+specify both dimensions.
 
 ## Exported database tables
 
@@ -169,7 +177,7 @@ also requires the CUDA runtime table (`CUPTI_ACTIVITY_KIND_RUNTIME`)
 and `StringIds` to resolve numeric API name IDs.
 
 ```julia
-using NsightSystems.Recipes
+using NsightSystems
 using SQLite
 using Plots
 
@@ -178,7 +186,7 @@ propertynames(report.tables)
 starts = report.tables.CUPTI_ACTIVITY_KIND_KERNEL.start
 summary = kernel_summary(report)
 gpu = gpu_trace(report; name=:base)
-timeline = gputimeline(gpu)
+timeline = gputimelineplot(gpu)
 
 api = api_trace(report)
 launches = kernel_execution_trace(api, gpu)

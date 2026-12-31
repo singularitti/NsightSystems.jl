@@ -5,27 +5,27 @@ See [Analyzing reports](@ref) for examples and input requirements.
 ## Reading reports and traces
 
 ```@autodocs
-Modules = [NsightSystems.Recipes]
-Pages = ["Recipes.jl", "report.jl", "tables.jl", "cuda_gpu_trace.jl"]
+Modules = [NsightSystems]
+Pages = ["NsightSystems.jl", "report.jl", "tables.jl", "cuda_gpu_trace.jl"]
 ```
 
 ## Timing and memory
 
 ```@autodocs
-Modules = [NsightSystems.Recipes]
+Modules = [NsightSystems]
 Pages = ["cuda_gpu_sum.jl", "launches.jl", "intervals.jl"]
 ```
 
 ## CPU and GPU utilization
 
 ```@autodocs
-Modules = [NsightSystems.Recipes]
+Modules = [NsightSystems]
 Pages = ["cpu.jl", "gpu_metrics.jl"]
 ```
 
 ## Plots
 
 ```@autodocs
-Modules = [NsightSystems.Recipes]
-Pages = ["visualization.jl", "utilization_plots.jl"]
+Modules = [NsightSystems]
+Pages = ["timeline.jl", "utilization.jl"]
 ```

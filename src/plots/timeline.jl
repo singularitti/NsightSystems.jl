@@ -1,7 +1,3 @@
-using RecipesBase: RecipesBase, @recipe, @series, @userplot
-
-export gpu_timeline
-
 struct TimelineLane
     global_pid::Union{Missing,Int64}
     device::String
@@ -138,22 +134,25 @@ function _timeline_data(trace, window, width, show_hover)
 end
 
 """
-    gputimeline(report; window=nothing, kwargs...)
-    gputimeline(trace; window=nothing, kwargs...)
-    gputimeline!(plot, trace; window=nothing, kwargs...)
+    gputimelineplot(report; window=nothing, kwargs...)
+    gputimelineplot(trace; window=nothing, kwargs...)
+    gputimelineplot!(plot, trace; window=nothing, kwargs...)
 
 Plot GPU operations by process, device, context and stream with a RecipesBase
 backend such as Plots.jl. Overlapping operations are stacked. A Unitful pair
 `window=(start, stop)` clips the displayed time range. Zero-length operations
-are excluded. Pass standard plot attributes such as `size` and `title` as keywords.
+are excluded. Set `timeline_width` to change the default width of 1000 pixels
+(minimum 420). An explicit `size` overrides the default dimensions.
 """
-@userplot GpuTimeline
+@userplot GpuTimelinePlot
 
-@recipe function f(plot::GpuTimeline)
+@recipe function f(plot::GpuTimelinePlot)
     source = only(plot.args)
     trace = source isa Report ? gpu_trace(source) : source
     window = pop!(plotattributes, :window, nothing)
     width = pop!(plotattributes, :timeline_width, 1000)
+    width isa Integer && width >= 420 ||
+        throw(ArgumentError("timeline width must be an integer of at least 420 pixels"))
     show_hover =
         applicable(RecipesBase.is_key_supported, :hover) &&
         RecipesBase.is_key_supported(:hover)
@@ -196,21 +195,4 @@ are excluded. Pass standard plot attributes such as `size` and `title` as keywor
         end
     end
     nothing
-end
-
-"""
-    gpu_timeline(trace; window=nothing, width=1000, kwargs...)
-
-Plot a GPU trace using [`gputimeline`](@ref). The `width` keyword sets the
-default width in pixels. A backend's explicit `size` overrides this default.
-"""
-function gpu_timeline(trace; width=1000, kwargs...)
-    width isa Integer && width >= 420 ||
-        throw(ArgumentError("timeline width must be an integer of at least 420 pixels"))
-    applicable(RecipesBase.plot, GpuTimeline((trace,))) || throw(
-        ArgumentError(
-            "load a RecipesBase plotting backend, for example with `using Plots`"
-        ),
-    )
-    return gputimeline(trace; timeline_width=width, kwargs...)
 end

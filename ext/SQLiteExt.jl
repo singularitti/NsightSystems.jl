@@ -2,8 +2,8 @@ module SQLiteExt
 
 using SQLite: SQLite, DBInterface
 using Tables: Tables
-using NsightSystems.Recipes: open_report
-import NsightSystems.Recipes: _source_table, _open_sqlite, _report_tables, _table_names
+using NsightSystems: open_report
+import NsightSystems: _source_table, _open_sqlite, _report_tables, _table_names
 
 function _open_sqlite(f, path::AbstractString)
     db = SQLite.DB(path)

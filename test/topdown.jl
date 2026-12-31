@@ -162,7 +162,7 @@ end
         "LL_CACHE_MISS_RD" => 0,
     )
     metrics(name) =
-        Dict(id => value for (id, value, _) in Recipes._arm_metrics(counts, name, 20))
+        Dict(id => value for (id, value, _) in NsightSystems._arm_metrics(counts, name, 20))
     v2, a725, x925 = metrics.(("Neoverse-V2", "Cortex-A725", "Cortex-X925"))
     for (data, expected) in
         ((v2, [56.25, 26.75, 9, 8]), (a725, [45, 18, 24, 13]), (x925, [60, 23, 12, 5]))

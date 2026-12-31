@@ -37,6 +37,12 @@
     @test getproperty.(clipped[1:2], :start_time) ≈ [4ns, 10ns]
     @test getproperty.(clipped[1:2], :busy_time) ≈ [5ns, 1ns]
 
+    # Fractional bin widths keep the last edge at the requested window end.
+    fractional = gpu_time_utilization(load_trace([event(3, 4)]); bins=3, window=(0ns, 10ns))
+    @test getproperty.(fractional, :duration) ≈ fill((10 / 3) * ns, 3)
+    @test getproperty.(fractional, :utilization) ≈ [0.1, 1.0, 0.1]
+    @test sum(row -> row.busy_time, fractional) ≈ 4ns
+
     gaps = gpu_gaps(trace; threshold=0ns)
     @test length(gaps) == 1
     @test only(gaps).global_pid == 1
