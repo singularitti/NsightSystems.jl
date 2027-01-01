@@ -7,13 +7,11 @@ DocMeta.setdocmeta!(NsightSystems, :DocTestSetup, :(using NsightSystems); recurs
 
 makedocs(;
     modules=[NsightSystems],
-    authors="singularitti <singularitti@outlook.com> and contributors",
     sitename="NsightSystems.jl",
     format=Documenter.HTML(;
         prettyurls=get(ENV, "CI", "false") == "true",
         canonical="https://singularitti.github.io/NsightSystems.jl",
         edit_link="main",
-        assets=String[],
     ),
     pages=[
         "Home" => "index.md",

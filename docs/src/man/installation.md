@@ -2,10 +2,10 @@
 
 ```@contents
 Pages = ["installation.md"]
-Depth = 2
+Depth = 2:3
 ```
 
-Here are the installation instructions for package
+Here are the installation instructions for the package
 [NsightSystems](https://github.com/singularitti/NsightSystems.jl).
 If you have trouble installing it, please refer to our [Troubleshooting](@ref) page
 for more information.
@@ -14,16 +14,16 @@ for more information.
 
 First, you should install [Julia](https://julialang.org/). We recommend downloading it from
 [its official website](https://julialang.org/downloads/).
-The recommended way is to use a version manager
+The recommended way is to use the version manager
 [Juliaup](https://github.com/JuliaLang/juliaup).
 
-Install the latest Julia version by running this in your terminal:
+On Unix-like systems, install the latest Julia version by running this in your terminal:
 
 ```bash
 curl -fsSL https://install.julialang.org | sh
 ```
 
-on Unix-type systems. For Windows users, run
+On Windows, run
 
 ```bash
 winget install julia -s msstore
@@ -31,7 +31,7 @@ winget install julia -s msstore
 
 Once installed, `julia` will be available via the command line interface. This will install
 the Juliaup installation manager, which will automatically install Julia and help keep it up
-to date. The command `juliaup` is also installed. To install different Julia versions see
+to date. The command `juliaup` is also installed. To install different Julia versions, see
 `juliaup --help`.
 There is a [short video introduction to Juliaup](https://youtu.be/14zfdbzq5BM)
 made by its authors.
@@ -41,7 +41,7 @@ Please follow the detailed instructions on its website if you have to
 Some computing centers may have Julia preinstalled. Please contact your administrator for
 more information in that case.
 Additional information can be found here:
-[how to set up Julia on HPC systems](https://juliahpc.github.io/JuliaOnHPCClusters/).
+[how to set up Julia on HPC systems](https://juliahpc.github.io/).
 
 If you have [Homebrew](https://brew.sh) installed,
 [open `Terminal.app`](https://support.apple.com/guide/terminal/open-or-quit-terminal-apd5265185d-f365-44cb-8b09-71a064a42125/mac)
@@ -54,13 +54,12 @@ brew install julia
 to install it as a [formula](https://docs.brew.sh/Formula-Cookbook).
 
 If you are also using [macOS](https://en.wikipedia.org/wiki/MacOS) and want to install it as
-a prebuilt binary app, type
+a prebuilt binary app, use the [`julia-app` cask](https://formulae.brew.sh/cask/julia-app).
+The following command uses its former name:
 
 ```bash
 brew install --cask julia
 ```
-
-instead.
 
 ### Which version should I pick?
 

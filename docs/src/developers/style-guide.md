@@ -1,15 +1,20 @@
 # Style Guide
 
+```@contents
+Pages = ["style-guide.md"]
+Depth = 2:3
+```
+
 This section describes the coding style rules that apply to our code and that
-we recommend you to use it also.
+we recommend you also follow.
 
 In some cases, our style guide diverges from Julia's official
 [Style Guide](https://docs.julialang.org/en/v1/manual/style-guide/) (Please read it!).
 All such cases will be explicitly noted and justified.
 
-Our style guide adopts many recommendations from the
+Our style guide adopts many recommendations from
 [BlueStyle](https://github.com/invenia/BlueStyle).
-Please read the [BlueStyle](https://github.com/invenia/BlueStyle)
+Please read [BlueStyle](https://github.com/invenia/BlueStyle)
 before contributing to this package.
 If these guidelines are not followed, your pull requests may not be accepted.
 
@@ -42,8 +47,7 @@ julia> format("docs"); format("src"); format("test")
 ```
 
 !!! info
-    A continuous integration check verifies that all PRs made to NsightSystems have
-    passed the formatter.
+    The continuous integration workflow for NsightSystems does not currently check formatting.
 
 The following sections outline extra style guide points that are not fixed
 automatically by JuliaFormatter.

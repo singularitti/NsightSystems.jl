@@ -2,34 +2,30 @@ name: CI
 on:
   push:
     branches:
-      - main
+      - 'main'
     tags: ['*']
   pull_request:
   workflow_dispatch:
 concurrency:
-  # Skip intermediate builds: always.
-  # Cancel intermediate builds: only if it is a pull request build.
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: ${{ startsWith(github.ref, 'refs/pull/') }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
   test:
-    name: Julia ${{ matrix.version }} - ${{ matrix.os }} - ${{ matrix.arch }}
+    name: Julia ${{ matrix.version }} - ${{ matrix.os }} - ${{ matrix.os == 'macOS-latest' && 'arm64' || matrix.arch }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 60
     permissions:
-      actions: write # Allow julia-actions/cache to delete old caches.
+      actions: write
       contents: read
-      id-token: write # Authenticate to Codecov with GitHub OIDC.
+      id-token: write
     strategy:
       fail-fast: false
       matrix:
         version:
-          - '1.9'
           - '1.10'
-          - '1.11'
-          - '1.12'
           - '1.13'
           - 'nightly'
+          - 'pre'
         os:
           - ubuntu-latest
           - macOS-latest
@@ -40,6 +36,10 @@ jobs:
         exclude:
           - os: macOS-latest
             arch: x86
+          # Julia 1.14 prereleases have no 32-bit Windows binary.
+          - os: windows-latest
+            arch: x86
+            version: 'pre'
         include:
           - version: '1.10'
             os: ubuntu-latest
@@ -50,17 +50,27 @@ jobs:
       - uses: julia-actions/setup-julia@v3
         with:
           version: ${{ matrix.version }}
-          arch: ${{ matrix.arch }}
+          arch: ${{ runner.os == 'macOS' && 'default' || matrix.arch }}
       - uses: julia-actions/cache@v3
       - uses: julia-actions/julia-buildpkg@v1
       - uses: julia-actions/julia-runtest@v1
         with:
           coverage: ${{ matrix.coverage || false }}
       - uses: julia-actions/julia-processcoverage@v1
-        if: matrix.coverage
-      - uses: codecov/codecov-action@v7
-        # Dependabot runs with read-only permissions by default.
+        id: coverage
         if: matrix.coverage && github.actor != 'dependabot[bot]'
+      # A newly generated package can have an empty module and no executable lines.
+      - name: Count executable lines in the coverage report
+        if: steps.coverage.outcome == 'success'
+        id: lcov
+        run: awk -F':' '/^LF:/ { total += $2 } END { print "lines=" total+0 }' lcov.info >> "$GITHUB_OUTPUT"
+      # Try both services even if one upload fails.
+      - uses: coverallsapp/github-action@v2
+        if: ${{ !cancelled() && steps.lcov.outputs.lines > 0 }}
+        with:
+          file: lcov.info
+      - uses: codecov/codecov-action@v7
+        if: ${{ !cancelled() && steps.lcov.outputs.lines > 0 }}
         with:
           files: lcov.info
           disable_search: true
@@ -70,7 +80,7 @@ jobs:
     name: Documentation
     runs-on: ubuntu-latest
     permissions:
-      actions: write # needed to allow julia-actions/cache to proactively delete old caches that it has created
+      actions: write
       contents: write
       statuses: write
     steps:
@@ -79,12 +89,6 @@ jobs:
         with:
           version: '1'
       - uses: julia-actions/cache@v3
-      - name: Configure doc environment
-        shell: julia --project=docs --color=yes {0}
-        run: |
-          using Pkg
-          Pkg.develop(PackageSpec(path=pwd()))
-          Pkg.instantiate()
       - uses: julia-actions/julia-buildpkg@v1
       - uses: julia-actions/julia-docdeploy@v1
         env:

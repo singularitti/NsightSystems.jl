@@ -2,15 +2,15 @@
 
 | **Documentation** | [![Stable](https://img.shields.io/badge/docs-stable-blue.svg)](https://singularitti.github.io/NsightSystems.jl/stable/) [![Dev](https://img.shields.io/badge/docs-dev-blue.svg)](https://singularitti.github.io/NsightSystems.jl/dev/)                                                                                                                                                                                                                                                                                                 |
 | :---------------: | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Build Status**  | [![Build Status](https://github.com/singularitti/NsightSystems.jl/actions/workflows/CI.yml/badge.svg?branch=main)](https://github.com/singularitti/NsightSystems.jl/actions/workflows/CI.yml?query=branch%3Amain) [![Build Status](https://ci.appveyor.com/api/projects/status/github/singularitti/NsightSystems.jl?svg=true)](https://ci.appveyor.com/project/singularitti/NsightSystems-jl)[![Build Status](https://api.cirrus-ci.com/github/singularitti/NsightSystems.jl.svg)](https://cirrus-ci.com/github/singularitti/NsightSystems.jl) |
-|   **Coverage**    | [![Codecov](https://codecov.io/gh/singularitti/NsightSystems.jl/branch/main/graph/badge.svg)](https://codecov.io/gh/singularitti/NsightSystems.jl)                                                                                                                                                                                                                                                                                                                                                                         |
-|    **Others**     | [![Code Style: Blue](https://img.shields.io/badge/code%20style-blue-4495d1.svg)](https://github.com/invenia/BlueStyle) [![License](https://img.shields.io/github/license/singularitti/NsightSystems.jl)](https://github.com/singularitti/NsightSystems.jl/blob/main/LICENSE)                                                                                                                                                                                                                                                   |
+| **Build Status**  | [![Build Status](https://github.com/singularitti/NsightSystems.jl/actions/workflows/CI.yml/badge.svg?branch=main)](https://github.com/singularitti/NsightSystems.jl/actions/workflows/CI.yml?query=branch%3Amain) [![Build Status](https://ci.appveyor.com/api/projects/status/github/singularitti/NsightSystems.jl?svg=true)](https://ci.appveyor.com/project/singularitti/NsightSystems-jl)                                                                                                                                      |
+|   **Coverage**    | [![Codecov](https://codecov.io/gh/singularitti/NsightSystems.jl/branch/main/graph/badge.svg)](https://codecov.io/gh/singularitti/NsightSystems.jl) [![Coveralls](https://coveralls.io/repos/github/singularitti/NsightSystems.jl/badge.svg?branch=main)](https://coveralls.io/github/singularitti/NsightSystems.jl?branch=main)                                                                                                                                                                                            |
+|    **Others**     | [![Code Style: Blue](https://img.shields.io/badge/code%20style-blue-4495d1.svg)](https://github.com/invenia/BlueStyle) [![ColPrac](https://img.shields.io/badge/ColPrac-Contributor%27s%20Guide-blueviolet)](https://github.com/SciML/ColPrac) [![License](https://img.shields.io/github/license/singularitti/NsightSystems.jl)](https://github.com/singularitti/NsightSystems.jl/blob/main/LICENSE)                                                                                                                           |
 
 The code, which is [hosted on GitHub](https://github.com/singularitti/NsightSystems.jl), is tested
 using various continuous integration services for its validity.
 
-This repository is created and maintained by
-[@singularitti](https://github.com/singularitti), and contributions are highly welcome.
+This repository was created and is maintained by
+[@singularitti](https://github.com/singularitti). Contributions are welcome.
 
 ## Package features
 
@@ -86,8 +86,7 @@ julia> import Pkg; Pkg.add("NsightSystems")
 
 ## Project status
 
-The package is developed for and tested against Julia `v1.6` and above on Linux, macOS, and
-Windows.
+The package is developed for and tested on Linux, macOS, and Windows.
 
 ## Questions and contributions
 
@@ -96,5 +95,5 @@ You can post usage questions on
 
 We welcome contributions, feature requests, and suggestions. If you encounter any problems,
 please open an [issue](https://github.com/singularitti/NsightSystems.jl/issues).
-The [Contributing](@ref) page has
+The [Contributing](docs/src/developers/contributing.md) page has
 a few guidelines that should be followed when opening pull requests and contributing code.

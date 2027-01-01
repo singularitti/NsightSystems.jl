@@ -12,8 +12,8 @@ and types.
 The code, which is [hosted on GitHub](https://github.com/singularitti/NsightSystems.jl), is tested
 using various continuous integration services for its validity.
 
-This repository is created and maintained by
-[@singularitti](https://github.com/singularitti), and contributions are highly welcome.
+This repository was created and is maintained by
+[@singularitti](https://github.com/singularitti). Contributions are welcome.
 
 ## Package features
 

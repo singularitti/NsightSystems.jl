@@ -2,14 +2,14 @@
 
 ```@contents
 Pages = ["contributing.md"]
-Depth = 2
+Depth = 2:3
 ```
 
 Welcome! This document explains some ways you can contribute to NsightSystems.
 
 ## Code of conduct
 
-This project and everyone participating in it is governed by the
+This project and everyone participating in it are governed by the
 [Contributor Covenant Code of Conduct](https://github.com/MineralsCloud/.github/blob/main/CODE_OF_CONDUCT.md).
 By participating, you are expected to uphold this code.
 
@@ -36,7 +36,7 @@ The docs are written in Markdown and are built using
 You can find the source of all the docs
 [here](https://github.com/singularitti/NsightSystems.jl/tree/main/docs).
 
-If your change is small (like fixing typos or one or two sentence corrections),
+If your change is small (like fixing typos or correcting one or two sentences),
 the easiest way to do this is via GitHub's online editor. (GitHub has
 [help](https://help.github.com/articles/editing-files-in-another-user-s-repository/)
 on how to do this.)
@@ -49,11 +49,10 @@ change locally and then use Git to submit a
 ## File a bug report
 
 Another way to contribute to NsightSystems is to file
-[bug reports](https://github.com/singularitti/NsightSystems.jl/issues/new?template=bug_report.md).
+[bug reports](https://github.com/singularitti/NsightSystems.jl/issues/new).
 
-Make sure you read the info in the box where you write the body of the issue
-before posting. You can also find a copy of that info
-[here](https://github.com/singularitti/NsightSystems.jl/blob/main/.github/ISSUE_TEMPLATE/bug_report.md).
+If an issue template is provided, make sure you read the instructions
+before posting.
 
 !!! tip
     If you're unsure whether you have a real bug, post on the
@@ -78,7 +77,7 @@ Finally, you can also contribute code to NsightSystems!
     - [GitHub](https://guides.github.com/activities/hello-world/)
     - [Git and GitHub](https://try.github.io/)
     - [Git](https://git-scm.com/book/en/v2)
-    - [Julia package development](https://docs.julialang.org/en/v1/stdlib/Pkg/#Developing-packages-1)
+    - [Julia package development](https://pkgdocs.julialang.org/v1/managing-packages/#developing)
 
 Once you are familiar with Git and GitHub, the workflow for contributing code to
 NsightSystems is similar to the following:
@@ -105,7 +104,7 @@ NsightSystems under your GitHub account.
 
 ### Step 3: install NsightSystems locally
 
-Similar to [Installation Guide](@ref), open the Julia REPL and run:
+As in the [Installation Guide](@ref), open the Julia REPL and run:
 
 ```@repl
 using Pkg
@@ -115,12 +114,13 @@ Pkg.develop("NsightSystems")
 
 Then the package will be cloned to your local machine. On *nix systems, the default path is
 `~/.julia/dev/NsightSystems` unless you modify the
-[`JULIA_DEPOT_PATH`](http://docs.julialang.org/en/v1/manual/environment-variables/#JULIA_DEPOT_PATH-1)
+[`JULIA_DEPOT_PATH`](https://docs.julialang.org/en/v1/manual/environment-variables/#JULIA_DEPOT_PATH)
+or [`JULIA_PKG_DEVDIR`](https://docs.julialang.org/en/v1/manual/environment-variables/#JULIA_PKG_DEVDIR)
 environment variable. If you're on
 Windows, this will be `C:\\Users\\<my_name>\\.julia\\dev\\NsightSystems`.
 In the following text, we will call it `PKGROOT`.
 
-Go to `PKGROOT`, start a new Julia session, and run
+Go to `PKGROOT`, start a new Julia session with the project activated, and run
 
 ```@repl
 using Pkg
@@ -129,7 +129,7 @@ Pkg.instantiate()
 
 to instantiate the project.
 
-### Step 4: checkout a new branch
+### Step 4: check out a new branch
 
 !!! note
     In the following, replace any instance of `GITHUB_ACCOUNT` with your GitHub
@@ -167,7 +167,7 @@ Make sure you:
 
 ### Step 6a: test your code changes
 
-To test that your changes work, run the NsightSystems test-suite by opening Julia and
+To test that your changes work, run the NsightSystems test suite by opening Julia and
 running:
 
 ```julia-repl
@@ -195,7 +195,8 @@ julia> Pkg.test()
 
 ### Step 6b: test your documentation changes
 
-Open Julia, then run:
+Open Julia and run the following commands. In the last line, use
+`include("make.jl")` because you are already in the `docs` directory.
 
 ```julia-repl
 julia> cd(joinpath(DEPOT_PATH[1], "dev", "NsightSystems", "docs"))
@@ -220,7 +221,7 @@ After a while, a folder `PKGROOT/docs/build` will appear. Open
 
 !!! tip
     If there's a problem with the tests that you don't know how to fix, don't
-    worry. Continue to step 5, and one of the NsightSystems contributors will comment
+    worry. Continue to step 7, and one of the NsightSystems contributors will comment
     on your pull request, telling you how to fix things.
 
 ### Step 7: make a pull request
@@ -244,7 +245,7 @@ and follow the instructions that pop up to open a pull request.
 
 At this point, remember to be patient and polite; you may get a _lot_ of
 comments on your pull request! However, do not be afraid! A lot of comments
-means that people are willing to help you improve the code that you are
+mean that people are willing to help you improve the code that you are
 contributing to NsightSystems.
 
 To respond to the comments, go back to step 5, make any changes, test the
@@ -253,7 +254,7 @@ automatically update.
 
 ### Step 9: cleaning up
 
-Once the PR is merged, clean-up your Git repository, ready for the
+Once the PR is merged, clean up your Git repository for the
 next contribution!
 
 ```bash
