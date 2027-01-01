@@ -12,6 +12,9 @@ Depth = 2:2
 You can run each section independently. The first five examples use
 illustrative tables. The last example uses your own SQLite export.
 
+To visualize these results with Plots.jl, see the
+[plotting examples in the NsightSystemsRecipes.jl documentation](https://singularitti.github.io/NsightSystemsRecipes.jl/dev/man/examples/).
+
 ## Overlapping CUDA kernels
 
 We first load a formatted GPU trace. The first operation copies data
@@ -19,7 +22,7 @@ from the host to the device. Two kernels then run on different streams.
 A second copy transfers the result back to the host.
 
 ```@example timeline
-using NsightSystems, Plots
+using NsightSystems
 using Unitful: μs
 
 gpu = load_trace([
@@ -28,7 +31,6 @@ gpu = load_trace([
     (Start="100 us", Duration="90 us",  Device="GPU (0)", Ctx=1, Strm=2, Name="init"),
     (Start="190 us", Duration="25 us",  Device="GPU (0)", Ctx=1, Strm=1, Name="[CUDA memcpy DtoH]"),
 ]; pid=22)
-gputimelineplot(gpu)
 ```
 
 The two kernels overlap from 100 μs to 175 μs. Let us compare the sum of
@@ -44,26 +46,22 @@ busy.utilization
 ```
 
 The kernels account for 210 μs of work. They cover 135 μs of the 215 μs
-trace, or about 62.8% of the elapsed time. To see where they ran, divide
-the same interval into 43 bins of 5 μs each.
+trace, or about 62.8% of the elapsed time. Divide the trace into 43 bins
+of 5 μs each to examine the start of the first kernel at 55 μs.
 
 ```@example timeline
 @assert busy.busy_time == 135μs && busy.utilization ≈ 135 / 215 # hide
-gputimeutilplot(gpu; bins=43)
+bins = gpu_time_utilization(gpu; bins=43)
+[r.utilization for r in bins[11:12]]
 ```
 
-To examine a shorter interval, use a pair of Unitful quantities. The
-following commands save a figure with the first 50 μs and the last
-15 μs of the trace omitted.
+No kernel runs from 50 μs to 55 μs. The first kernel fills the next bin.
+To exclude the first 50 μs and the last 15 μs, specify the endpoints
+of the window as Unitful quantities.
 
-```julia
-p = gputimelineplot(gpu; window=(50μs, 200μs), size=(1000, 300))
-savefig(p, "timeline.pdf")
+```@repl timeline
+only(gpu_time_utilization(gpu; bins=1, window=(50μs, 200μs))).utilization
 ```
-
-The timeline gives each stream a separate row. Overlapping operations
-on the same stream occupy additional rows. On a backend that supports
-hover labels, you can inspect the names of short operations as well.
 
 ## Matching API calls to kernels
 
@@ -124,17 +122,11 @@ DataFrame(cpu)[:, [:busy_time, :observed_time, :utilization]]
 
 In the first 5 μs, the CPU was busy for 4 μs, so its utilization was 80%.
 The second bin was entirely idle. The third bin has no observations.
-We can plot the computed rows directly.
+To inspect the individual transitions, use [`cpu_trace`](@ref).
 
 ```@example cpu
-using Plots
 @assert isequal(getproperty.(cpu, :utilization), [0.8, 0.0, missing]) # hide
-cpuutilplot(cpu)
 ```
-
-With several logical CPUs, [`cpuutilplot`](@ref) produces a heat map with
-one row per CPU. To inspect the individual transitions, use
-[`cpu_trace`](@ref).
 
 ## Sampled GPU counters
 
@@ -165,17 +157,13 @@ usage = gpu_utilization(metrics; bins=2, window=(0μs, 4μs));
 ```
 
 The first bin includes the samples at 1 μs and 2 μs. Their mean values
-are 94% for GPU Active and 15% for SMs Active. The heat map shows one
-row for each sampled counter.
+are 94% for GPU Active and 15% for SMs Active.
 
 ```@example metrics
-using Plots
 @assert first(usage).gpu_active == 94 && first(usage).sm_active == 15 # hide
-gpuutilplot(usage)
 ```
 
-To obtain statistics for all recorded counters, including those outside
-the heat map, use [`gpu_metric_summary`](@ref).
+To obtain statistics for all recorded counters, use [`gpu_metric_summary`](@ref).
 
 ```@repl metrics
 [(r.metric, r.count, r.mean) for r in gpu_metric_summary(metrics)]
@@ -227,17 +215,14 @@ projections per device or stream, pass `group_by=:device` or
 If your export contains both scheduler and CUDA kernel events, choose
 a window inside the capture. The following example uses 120 bins of
 0.5 ms each. Passing the same window to both analyses aligns their
-time axes.
+bin boundaries.
 
 ```julia
-using NsightSystems, SQLite, Plots
+using NsightSystems, SQLite
 using Unitful: ms
 
 report = Report("capture.sqlite")
 span = (20ms, 80ms)
 cpu = cpu_utilization(report; bins=120, window=span)
 gpu = gpu_time_utilization(report; bins=120, window=span)
-p = plot(cpuutilplot(cpu), gputimeutilplot(gpu);
-         layout=(2, 1), link=:x, size=(980, 650))
-savefig(p, "activity.pdf")
 ```

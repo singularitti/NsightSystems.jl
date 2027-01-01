@@ -21,14 +21,6 @@ using Test
     include("projection.jl")
     include("topdown.jl")
     include("nccl.jl")
-    @testset "RecipesBase plots" begin
-        for plot in (gputimelineplot, cpuutilplot, gpuutilplot, gputimeutilplot)
-            @test nameof(plot) in names(NsightSystems)
-            @test Symbol(nameof(plot), "!") in names(NsightSystems)
-        end
-        include("plots/timeline.jl")
-        include("plots/utilization.jl")
-    end
     if isdefined(Base, :get_extension)
         include("extensions.jl")
     end

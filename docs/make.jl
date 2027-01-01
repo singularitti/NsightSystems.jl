@@ -1,8 +1,6 @@
 using NsightSystems
 using Documenter
 
-get!(ENV, "GKSwstype", "100")
-
 DocMeta.setdocmeta!(NsightSystems, :DocTestSetup, :(using NsightSystems); recursive=true)
 
 makedocs(;

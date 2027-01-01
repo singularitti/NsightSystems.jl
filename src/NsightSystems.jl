@@ -1,7 +1,6 @@
 module NsightSystems
 
 using JSON: JSON
-using RecipesBase: RecipesBase, @recipe, @series, @userplot
 using Tables: Tables, rows
 using Unitful: Quantity, s, ms, μs, ns, uconvert, ustrip
 
@@ -51,7 +50,5 @@ include("analysis/nccl.jl")
 include("analysis/diagnostics.jl")
 
 include("show.jl")
-include("plots/timeline.jl")
-include("plots/utilization.jl")
 
 end

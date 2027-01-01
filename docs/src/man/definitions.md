@@ -11,7 +11,7 @@ Depth = 2:2
 
 Suppose two kernels run for 120 μs and 90 μs. If they overlap for 75 μs,
 how much time did the GPU spend running kernels? A timing summary gives
-210 μs. The timeline shows that at least one kernel ran for only 135 μs.
+210 μs. The time during which at least one kernel ran totals 135 μs.
 Both values are useful. The choice depends on the question you want to
 answer.
 
@@ -61,8 +61,7 @@ ustrip(μs, event.duration)
 Use `uconvert` to keep the unit and `ustrip` to get the numerical value
 in a specified unit. Supply both endpoints of a time window as quantities,
 e.g., `window=(500ns, 3μs)`. The endpoints refer to timestamps in the
-trace. A plot may display elapsed time relative to the beginning of that
-window.
+trace.
 
 ## Total time and busy time
 
@@ -85,7 +84,7 @@ U = \frac{135}{215} \simeq 0.628.
 Here `U` is the fraction of the window covered by kernels. With
 `cumulative=true` the numerator is the sum of the clipped durations.
 This fraction can exceed one. Neither calculation includes memory copies.
-See [Overlapping CUDA kernels](@ref) for the timeline.
+See [Overlapping CUDA kernels](@ref) for the calculation.
 
 ## CPU and GPU utilization
 
@@ -95,9 +94,9 @@ See [Overlapping CUDA kernels](@ref) for the timeline.
 | [`gpu_time_utilization`](@ref) | Kernel busy time divided by bin duration for one process and device | Fraction |
 | [`gpu_utilization`](@ref) | Mean of the recorded samples for each hardware counter on one GPU | Percent |
 
-The plots show all three quantities as percentages. A value of `0.25` in
-`cpu_utilization` therefore appears as 25%. A value of `25` in the
-`sm_active` column of `gpu_utilization` already means 25%.
+A value of `0.25` in the `utilization` column of `cpu_utilization` means
+25%. The same percentage in the `sm_active` column of `gpu_utilization`
+appears as `25`.
 
 A *bin* is one of the equal time intervals into which we divide a window.
 The default window depends on the input. It spans the scheduling events,

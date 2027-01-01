@@ -25,11 +25,13 @@ You can analyze a capture on a machine without a GPU, Python, or the
   the original columns with `report.tables`.
 - [Definitions and conventions](@ref) explains why the sum of kernel
   durations can exceed the elapsed time.
-- [Examples](@ref) walks through a CUDA launch, a GPU timeline, CPU
+- [Examples](@ref) walks through a CUDA launch, overlapping kernels, CPU
   scheduling, and sampled GPU counters. Start with the in-memory examples if you
   do not have a capture file.
 - [NVIDIA reports and recipes](@ref) lists the Julia functions corresponding
   to the NVIDIA analysis names.
+- To plot GPU timelines or CPU and GPU utilization with Plots.jl, see the
+  [NsightSystemsRecipes.jl documentation](https://singularitti.github.io/NsightSystemsRecipes.jl/dev/man/examples/).
 
 !!! tip
     If you have a `.nsys-rep` file, first export it to SQLite in Nsight

@@ -46,37 +46,26 @@ hasproperty(report.tables, :GPU_METRICS)
 ```
 
 For example, a report with kernels but no scheduling events can still
-produce a GPU timeline. For a list of the tables needed to measure
+measure kernel busy time. For a list of the tables needed to measure
 utilization, see [Choosing an analysis](@ref).
 
-## The GPU utilization plot is empty
+## GPU hardware samples are missing
 
 First try `samples = gpu_metrics(report)`. If `samples` is empty, there
-are no resolved hardware samples. You can still use [`gputimeutilplot`](@ref)
+are no resolved hardware samples. You can still use [`gpu_time_utilization`](@ref)
 when the report contains CUDA kernels.
 
 If you have samples, use `unique(r.metric for r in samples)` to inspect
-the recorded names. [`gpuutilplot`](@ref) displays a subset of counters.
+the recorded names. [`gpu_utilization`](@ref) uses a subset of counters.
 Check that the selected time window includes samples for those counters.
 To obtain statistics for every counter, use [`gpu_metric_summary`](@ref).
 
-## The plot has blank intervals
+## Some time bins have no observations
 
 An empty interval may indicate a gap in the recording. For CPU activity,
 compare `observed_time` with `duration`. For hardware counters, choose fewer
 bins if the sampling interval is longer than the bin width. See
 [Missing observations](@ref).
-
-When you pass computed rows to a plot, choose `bins` and `window` in the
-analysis call. For example, the following calls use the same bins.
-
-```julia
-using Plots
-
-cpuutilplot(report; bins=50)
-cpu = cpu_utilization(report; bins=50)
-cpuutilplot(cpu)
-```
 
 ## No CUDA launches were matched
 

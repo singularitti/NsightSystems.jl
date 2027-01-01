@@ -66,16 +66,3 @@ Private = false
 Order = [:function]
 Pages = ["cpu.jl", "gpu_metrics.jl"]
 ```
-
-### Plots
-
-Load Plots.jl to use these RecipesBase recipes. Each function accepts
-a report or the corresponding analysis result. Use the `!` form to add
-a series to an existing plot, as in `gputimelineplot!(p, trace)`.
-
-```@autodocs
-Modules = [NsightSystems]
-Private = false
-Order = [:function]
-Pages = ["timeline.jl", "utilization.jl"]
-```

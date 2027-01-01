@@ -71,12 +71,12 @@ other recorded names.
 
 ## Choosing an analysis
 
-| If the export contains | You can examine | Plot |
-| :--- | :--- | :--- |
-| `SCHED_EVENTS` | [`cpu_utilization`](@ref) | [`cpuutilplot`](@ref) |
-| `CUPTI_ACTIVITY_KIND_KERNEL` | [`gpu_time_utilization`](@ref) | [`gputimeutilplot`](@ref) |
-| CUDA kernels, memory copies, or memory sets | [`gpu_trace`](@ref) | [`gputimelineplot`](@ref) |
-| `GPU_METRICS` and `TARGET_INFO_GPU_METRICS` | [`gpu_utilization`](@ref) | [`gpuutilplot`](@ref) |
+| If the export contains | You can examine |
+| :--- | :--- |
+| `SCHED_EVENTS` | [`cpu_utilization`](@ref) |
+| `CUPTI_ACTIVITY_KIND_KERNEL` | [`gpu_time_utilization`](@ref) |
+| CUDA kernels, memory copies, or memory sets | [`gpu_trace`](@ref) |
+| `GPU_METRICS` and `TARGET_INFO_GPU_METRICS` | [`gpu_utilization`](@ref) |
 
 Some older exports store GPU metrics in `GENERIC_EVENTS`. You can inspect
 all resolved samples with [`gpu_metrics`](@ref). An export can contain

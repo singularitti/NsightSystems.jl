@@ -12,7 +12,7 @@ Depth = 2:2
 These functions work on a single export. Check the table names with
 `propertynames(report.tables)` before choosing an analysis. See
 [Public API](@ref) for the report reader, traces, timing summaries,
-and plotting functions.
+and utilization functions.
 
 ## NVTX ranges and CPU performance counters
 

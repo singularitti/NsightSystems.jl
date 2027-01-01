@@ -93,16 +93,16 @@ pkg"add https://github.com/singularitti/NsightSystems.jl"
 ## Optional packages
 
 Press `]` in the Julia REPL to enter the package manager. For example,
-to open SQLite exports and plot the results, run
+to open SQLite exports, run
 
 ```julia-repl
-pkg> add SQLite Plots
+pkg> add SQLite
 ```
 
 Press Backspace to return to the Julia REPL and load the packages.
 
 ```julia
-using NsightSystems, SQLite, Plots
+using NsightSystems, SQLite
 ```
 
 | Package | When to use it |
@@ -112,7 +112,14 @@ using NsightSystems, SQLite, Plots
 | DataFrames.jl | Convert an analysis result to a `DataFrame`. |
 | Tables.jl | Access result columns and schemas with the Tables.jl interface. |
 | Unitful.jl | Specify a time window or convert durations to another unit. |
-| Plots.jl | Display the RecipesBase plots and save figures. |
+
+To plot with Plots.jl, follow the
+[NsightSystemsRecipes.jl installation guide](https://singularitti.github.io/NsightSystemsRecipes.jl/dev/man/installation/)
+and load the packages together.
+
+```julia
+using NsightSystems, NsightSystemsRecipes, Plots
+```
 
 The [Examples](@ref) use data defined in Julia. To use a capture of
 your own, see [Analyzing reports](@ref).
